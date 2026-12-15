@@ -64,10 +64,11 @@ AutoFarmGroupBox:AddToggle("LevelAutofarm", {
 -- print(HttpService:JSONEncode(Options))
 --// Variables
 
-local Base = "https://raw.githubusercontent.com/mrqwenzy/BloxFruits/main/Main/Modules/"
+local Base = "https://raw.githubusercontent.com/mrqwenzy/BloxFruits/main/Main/"
 
 local Modules = {
-    Hitter = Base .. "Hitter.lua",
+    Hitter = Base .. "Modules/Hitter.lua",
+    GetClosestMobs = Base .. "Functions/Hitter.lua",
 }
 
 for Name, Link in Modules do
