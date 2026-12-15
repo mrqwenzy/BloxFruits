@@ -68,16 +68,20 @@ AutoFarmGroupBox:AddToggle("LevelAutofarm", {
 --// Variables
 
 local Base = "https://raw.githubusercontent.com/mrqwenzy/BloxFruits/main/Main/"
+local Ending = "?t=" .. os.time()
 
 local Modules = {
-    Hitter = Base .. "Modules/Hitter.lua",
-    GetClosestMobs = Base .. "Functions/GetClosestMobs.lua",
+    Hitter = Base .. "Modules/Hitter.lua" .. Ending,
+    GetClosestMobs = Base .. "Functions/GetClosestMobs.lua" .. Ending,
 }
 
+local Loaded = {}
+
 for Name, Link in Modules do
-    Modules[Name] = loadstring(game:HttpGet(Link))()
+    Loaded[Name] = loadstring(game:HttpGet(Link))()
 end
 
+Modules = Loaded
 print("loaded?")
 
 --// Connectionss

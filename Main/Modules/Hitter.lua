@@ -54,9 +54,10 @@ local function Initialize()
 
 		HitThread = coroutine.create(function()
 			local Token = tostring(Players.LocalPlayer.UserId):sub(2, 4) .. tostring(coroutine.running()):sub(11, 15)
-			RegisterAttackEvent:FireServer(0.5, 1)
 
 			while true do
+				RegisterAttackEvent:FireServer(0.5, 1)
+				task.wait()
 				local TargetLimb, HitData = coroutine.yield()
 				RegisterHitEvent:FireServer(TargetLimb, HitData, nil, Token)
 			end
@@ -72,7 +73,6 @@ local function Initialize()
 	end
 end
 
-task.defer(Initialize)
 
 local function AddTargetPart(Target, Parts, Seen)
 	if typeof(Target) ~= "Instance" then
@@ -146,6 +146,9 @@ local function SendHit(Target)
 	end
 	return true
 end
+
+
+Initialize()
 
 return {
 	SendHit = SendHit,
