@@ -1,4 +1,7 @@
+--!native
+
 local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
 
 local repo = "https://raw.githubusercontent.com/mstudio45/LinoriaLib/main/"
 
@@ -60,7 +63,7 @@ AutoFarmGroupBox:AddToggle("LevelAutofarm", {
 
 
 
--- print(HttpService:JSONEncode(Toggles))
+-- print(HttpService:JSONEncode(Toggles))s
 -- print(HttpService:JSONEncode(Options))
 --// Variables
 
@@ -77,8 +80,21 @@ end
 
 print("loaded?")
 
+--// Connectionss
 
-
+-- Autoattack
+task.spawn( function()
+	while task.wait(1) do
+		 if Library.Unloaded then break end
+		
+		 local Mobs = Modules.GetClosestMobs({Multi = true,Distance = 100})
+		print(HttpService.JSONEncode(Mobs))
+		 for _,Mob in Mobs do
+			local Model = Mob.Model
+			print(Model)
+		 end
+	end
+end)
 --// End
 local MenuGroup = Tabs["UI Settings"]:AddLeftGroupbox("Menu")
 
