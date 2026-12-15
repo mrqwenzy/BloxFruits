@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
+local Net = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Net"))
+print("Loaded123")
 local ValidLimbNames = {
 	RightUpperArm = true,
 	RightLowerArm = true,
@@ -46,10 +47,8 @@ local RegisterAttackEvent
 local HitThread
 local InitError
 local Sending = false
-
 local function Initialize()
 	local Ok, Err = pcall(function()
-		local Net = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Net"))
 		RegisterAttackEvent = Net["RE/RegisterAttack"]
 		RegisterHitEvent = Net["RE/RegisterHit"]
 
