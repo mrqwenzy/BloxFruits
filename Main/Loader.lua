@@ -68,28 +68,16 @@ AutoFarmGroupBox:AddToggle("LevelAutofarm", {
 --// Variables
 
 local Base = "https://raw.githubusercontent.com/mrqwenzy/BloxFruits/main/Main/"
-
+local Ending = "?t=" ..  os.time()
 local Modules = {
-    Hitter = Base .. "Modules/Hitter.lua",
-    GetClosestMobs = Base .. "Functions/GetClosestMobs.lua",
+    Hitter = Base .. "Modules/Hitter.lua".. Ending, 
+    GetClosestMobs = Base .. "Functions/GetClosestMobs.lua" .. Ending,
 }
 
-local Loaded = {}
-local Pending = 0
-
 for Name, Link in Modules do
-    Pending += 1
-
-    task.spawn(function()
-        local Source = game:HttpGet(Link .. "?t=" .. os.time())
-        Loaded[Name] = loadstring(Source)()
-        Pending -= 1
-    end)
+    Modules[Name] = loadstring(game:HttpGet(Link))()
 end
 
-repeat task.wait() until Pending == 0
-
-Modules = Loaded
 print("loaded?")
 
 --// Connectionss

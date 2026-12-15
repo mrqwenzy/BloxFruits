@@ -42,15 +42,14 @@ local LimbPriority = {
 	"LeftFoot",
 }
 
-local RegisterHitEvent
-local RegisterAttackEvent
+local RegisterHitEvent = Net:WaitForChild("RE/RegisterHit")
+local RegisterAttackEvent = Net:WaitForChild("RE/RegisterAttack")
 local HitThread
 local InitError
 local Sending = false
 local function Initialize()
 	local Ok, Err = pcall(function()
-		RegisterAttackEvent = Net["RE/RegisterAttack"]
-		RegisterHitEvent = Net["RE/RegisterHit"]
+
 
 		HitThread = coroutine.create(function()
 			local Token = tostring(Players.LocalPlayer.UserId):sub(2, 4) .. tostring(coroutine.running()):sub(11, 15)
