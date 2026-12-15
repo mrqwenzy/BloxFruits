@@ -1,7 +1,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Net"))
-print("Loaded123")
+
 local ValidLimbNames = {
 	RightUpperArm = true,
 	RightLowerArm = true,
