@@ -94,22 +94,29 @@ print("loaded?")
 --// Connectionss
 
 -- Autoattack
-task.spawn( function()
-	while true do
-		 if Library.Unloaded then warn("unloaded") break end
-		 task.wait(1)
-		
-		print("Check")
-		local Mobs = Modules.GetClosestMobs({Multi = true,Distance = 100})
+task.spawn(function()
+    while not Library.Unloaded do
+        task.wait(1)
 
-		print(HttpService.JSONEncode(Mobs))
+        local Success, Error = xpcall(function()
 
+            local Mobs = Modules.GetClosestMobs({
+                Multi = true,
+                Distance = 100
+            })
 
-		 for _,Mob in Mobs do
-			local Model = Mob.Model
-			print(Model)
-		 end
-	end
+            for _, Mob in Mobs do
+				Modules.Hitter.SendHit(Mob)
+                print(Mob.Model)
+            end
+        end, debug.traceback)
+
+        if not Success then
+            warn(Error)
+        end
+    end
+
+    warn("unloaded")
 end)
 --// End
 local MenuGroup = Tabs["UI Settings"]:AddLeftGroupbox("Menu")
