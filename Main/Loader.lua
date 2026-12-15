@@ -67,17 +67,27 @@ AutoFarmGroupBox:AddToggle("LevelAutofarm", {
 -- print(HttpService:JSONEncode(Options))
 --// Variables
 
-local Base = "https://raw.githubusercontent.com/mrqwenzy/BloxFruits/main/Main/"
-local Ending = "?t=" ..  os.time()
+local Base = "https://api.github.com/repos/mrqwenzy/BloxFruits/contents/Main/"
+
 local Modules = {
-    Hitter = Base .. "Modules/Hitter.lua".. Ending, 
-    GetClosestMobs = Base .. "Functions/GetClosestMobs.lua" .. Ending,
+    Hitter = "Modules/Hitter.lua",
+    GetClosestMobs = "Functions/GetClosestMobs.lua",
 }
 
-for Name, Link in Modules do
-    Modules[Name] = loadstring(game:HttpGet(Link))()
-end
+for Name, Path in Modules do
+    local Response = request({
+        Url = Base .. Path .. "?ref=main",
+        Method = "GET",
+        Headers = {
+            ["Accept"] = "application/vnd.github.raw+json",
+            ["Cache-Control"] = "no-cache"
+        }
+    })
 
+    assert(Response.StatusCode == 200, Name .. ": HTTP " .. Response.StatusCode)
+
+    Modules[Name] = loadstring(Response.Body)()
+end
 print("loaded?")
 
 --// Connectionss

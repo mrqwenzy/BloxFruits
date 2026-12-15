@@ -42,8 +42,8 @@ local LimbPriority = {
 	"LeftFoot",
 }
 
-local RegisterHitEvent = Net:WaitForChild("RE/RegisterHit")
-local RegisterAttackEvent = Net:WaitForChild("RE/RegisterAttack")
+local RegisterHitEvent =ReplicatedStorage.Modules.Net["RE/RegisterHit"]
+local RegisterAttackEvent = ReplicatedStorage.Modules.Net["RE/RegisterAttack"]
 local HitThread
 local InitError
 local Sending = false
