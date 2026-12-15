@@ -69,7 +69,7 @@ local function Initialize()
 
 	if not Ok then
 		InitError = tostring(Err)
-		warn("[Qwenzy] initialization failed: " .. InitError)
+		warn("[Qwenzy] Init fail failed: " .. InitError)
 	end
 end
 
