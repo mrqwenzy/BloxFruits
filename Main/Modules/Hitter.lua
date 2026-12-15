@@ -2,56 +2,50 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ValidLimbNames = {
-	RightUpperArm = true,
-	RightLowerArm = true,
-	RightHand = true,
-	RightUpperLeg = true,
-	RightLowerLeg = true,
-	RightFoot = true,
-	LeftUpperArm = true,
-	LeftLowerArm = true,
-	LeftHand = true,
-	LeftUpperLeg = true,
-	LeftLowerLeg = true,
-	LeftFoot = true,
-	UpperTorso = true,
-	LowerTorso = true,
-	Torso = true,
-	Head = true,
-	ModelHitbox = true,
+	RightUpperArm = true, RightLowerArm = true, RightHand = true,
+	RightUpperLeg = true, RightLowerLeg = true, RightFoot = true,
+	LeftUpperArm = true, LeftLowerArm = true, LeftHand = true,
+	LeftUpperLeg = true, LeftLowerLeg = true, LeftFoot = true,
+	UpperTorso = true, LowerTorso = true, Torso = true,
+	Head = true, ModelHitbox = true,
 }
 
 local LimbPriority = {
-	"ModelHitbox",
-	"Head",
-	"UpperTorso",
-	"Torso",
-	"LowerTorso",
-	"RightHand",
-	"LeftHand",
-	"RightUpperArm",
-	"LeftUpperArm",
-	"RightLowerArm",
-	"LeftLowerArm",
-	"RightUpperLeg",
-	"LeftUpperLeg",
-	"RightLowerLeg",
-	"LeftLowerLeg",
-	"RightFoot",
-	"LeftFoot",
+	"ModelHitbox", "Head", "UpperTorso", "Torso", "LowerTorso",
+	"RightHand", "LeftHand",
+	"RightUpperArm", "LeftUpperArm",
+	"RightLowerArm", "LeftLowerArm",
+	"RightUpperLeg", "LeftUpperLeg",
+	"RightLowerLeg", "LeftLowerLeg",
+	"RightFoot", "LeftFoot",
 }
 
-local RegisterHitEvent = ReplicatedStorage.Modules.Net["RE/RegisterHit"]
-local RegisterAttackEvent = ReplicatedStorage.Modules.Net["RE/RegisterAttack"]
+-- Use WaitForChild so init doesn't race the folder being replicated
+local Net = ReplicatedStorage:WaitForChild("Modules", 10)
+	and ReplicatedStorage.Modules:WaitForChild("Net", 10)
+
+if not Net then
+	warn("[Qwenzy] ReplicatedStorage.Modules.Net missing")
+	return { SendHit = function() return false, "Net folder missing" end }
+end
+
+local RegisterHitEvent    = Net:WaitForChild("RE/RegisterHit", 10)
+local RegisterAttackEvent = Net:WaitForChild("RE/RegisterAttack", 10)
+
+if not RegisterHitEvent or not RegisterAttackEvent then
+	warn("[Qwenzy] Hit remotes missing")
+	return { SendHit = function() return false, "Remotes missing" end }
+end
+
 local HitThread
 local InitError
 local Sending = false
+
 local function Initialize()
 	local Ok, Err = pcall(function()
-
-
 		HitThread = coroutine.create(function()
-			local Token = tostring(Players.LocalPlayer.UserId):sub(2, 4) .. tostring(coroutine.running()):sub(11, 15)
+			local Token = tostring(Players.LocalPlayer.UserId):sub(2, 4)
+				.. tostring(coroutine.running()):sub(11, 15)
 
 			while true do
 				RegisterAttackEvent:FireServer(0.5, 1)
@@ -67,15 +61,12 @@ local function Initialize()
 
 	if not Ok then
 		InitError = tostring(Err)
-		warn("[Qwenzy] Init fail failed: " .. InitError)
+		warn("[Qwenzy] Init failed: " .. InitError)
 	end
 end
 
-
 local function AddTargetPart(Target, Parts, Seen)
-	if typeof(Target) ~= "Instance" then
-		return
-	end
+	if typeof(Target) ~= "Instance" then return end
 
 	if Target:IsA("BasePart") then
 		if ValidLimbNames[Target.Name] and not Seen[Target] then
@@ -85,9 +76,7 @@ local function AddTargetPart(Target, Parts, Seen)
 		return
 	end
 
-	if not Target:IsA("Model") then
-		return
-	end
+	if not Target:IsA("Model") then return end
 
 	for _, LimbName in ipairs(LimbPriority) do
 		local Part = Target:FindFirstChild(LimbName, true)
@@ -110,11 +99,20 @@ local function SendHit(Target)
 		return false, "Hit registration is busy."
 	end
 
-	local Parts = {}
-	local Seen = {}
+	local Parts, Seen = {}, {}
+
+	-- ✅ FIX: handle dict {Model=...}, array of entries, or bare Instance
 	if typeof(Target) == "table" then
-		for _, Item in ipairs(Target) do
-			AddTargetPart(type(Item) == "table" and Item.Model or Item, Parts, Seen)
+		if Target.Model then
+			AddTargetPart(Target.Model, Parts, Seen)
+		else
+			for _, Item in ipairs(Target) do
+				if type(Item) == "table" and Item.Model then
+					AddTargetPart(Item.Model, Parts, Seen)
+				else
+					AddTargetPart(Item, Parts, Seen)
+				end
+			end
 		end
 	else
 		AddTargetPart(Target, Parts, Seen)
@@ -145,9 +143,6 @@ local function SendHit(Target)
 	return true
 end
 
-
 Initialize()
 
-return {
-	SendHit = SendHit,
-}
+return { SendHit = SendHit }
