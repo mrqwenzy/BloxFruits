@@ -71,7 +71,7 @@ local Base = "https://raw.githubusercontent.com/mrqwenzy/BloxFruits/main/Main/"
 
 local Modules = {
     Hitter = Base .. "Modules/Hitter.lua",
-    GetClosestMobs = Base .. "Functions/Hitter.lua",
+    GetClosestMobs = Base .. "Functions/GetClosestMobs.lua",
 }
 
 for Name, Link in Modules do
