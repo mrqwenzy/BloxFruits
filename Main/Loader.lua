@@ -95,11 +95,16 @@ print("loaded?")
 
 -- Autoattack
 task.spawn( function()
-	while task.wait(1) do
-		 if Library.Unloaded then break end
+	while true do
+		 if Library.Unloaded then warn("unloaded") break end
+		 task.wait(1)
 		
-		 local Mobs = Modules.GetClosestMobs({Multi = true,Distance = 100})
+		print("Check")
+		local Mobs = Modules.GetClosestMobs({Multi = true,Distance = 100})
+
 		print(HttpService.JSONEncode(Mobs))
+
+
 		 for _,Mob in Mobs do
 			local Model = Mob.Model
 			print(Model)
