@@ -96,19 +96,17 @@ print("loaded?")
 -- Autoattack
 task.spawn(function()
     while not Library.Unloaded do
-        task.wait(1)
+        task.wait(.1)
 
         local Success, Error = xpcall(function()
 
             local Mobs = Modules.GetClosestMobs({
-                Multi = true,
+                Multi = false,
                 Distance = 100
             })
 
-            for _, Mob in Mobs do
-				Modules.Hitter.SendHit(Mob)
-                print(Mob.Model)
-            end
+			Modules.Hitter.SendHit(Mobs)
+			
         end, debug.traceback)
 
         if not Success then
