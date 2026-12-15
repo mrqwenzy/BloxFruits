@@ -68,7 +68,7 @@ local function Initialize()
 
 	if not Ok then
 		InitError = tostring(Err)
-		warn("[Qwenzy] Hitter initialization failed: " .. InitError)
+		warn("[Qwenzy] initialization failed: " .. InitError)
 	end
 end
 
