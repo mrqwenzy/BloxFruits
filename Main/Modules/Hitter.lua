@@ -1,6 +1,5 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Net = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Net"))
 
 local ValidLimbNames = {
 	RightUpperArm = true,
@@ -42,7 +41,7 @@ local LimbPriority = {
 	"LeftFoot",
 }
 
-local RegisterHitEvent =ReplicatedStorage.Modules.Net["RE/RegisterHit"]
+local RegisterHitEvent = ReplicatedStorage.Modules.Net["RE/RegisterHit"]
 local RegisterAttackEvent = ReplicatedStorage.Modules.Net["RE/RegisterAttack"]
 local HitThread
 local InitError
