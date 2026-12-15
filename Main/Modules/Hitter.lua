@@ -49,13 +49,11 @@ local Sending = false
 local function Initialize()
 	local Ok, Err = pcall(function()
 		local Net = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Net"))
-		RegisterHitEvent = Net:RemoteEvent("RegisterHit", true)
-		assert(RegisterHitEvent and type(RegisterHitEvent.FireServer) == "function", "RegisterHit remote unavailable")
+		RegisterHitEvent = Net["RE/RegisterAttack"]
 
 		HitThread = coroutine.create(function()
 			local Token = tostring(Players.LocalPlayer.UserId):sub(2, 4) .. tostring(coroutine.running()):sub(11, 15)
-
-			RegisterHitEvent:FireServer(Token)
+			RegisterHitEvent:FireServer(0.5, 1)
 
 			while true do
 				local TargetLimb, HitData = coroutine.yield()
@@ -101,9 +99,6 @@ local function AddTargetPart(Target, Parts, Seen)
 		end
 	end
 end
-
-
-
 
 local function SendHit(Target)
 	if not RegisterHitEvent or not HitThread then

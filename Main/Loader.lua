@@ -1,3 +1,4 @@
+local HttpService = game:GetService("HttpService")
 
 local repo = "https://raw.githubusercontent.com/mstudio45/LinoriaLib/main/"
 
@@ -27,9 +28,76 @@ local Window = Library:CreateWindow({
 	Center = true,
 	AutoShow = true,
 	Resizable = true,
-	ShowCustomCursor = true,
+	ShowCustomCursor = false,
 	UnlockMouseWhileOpen = true,
 	NotifySide = "Left",
 	TabPadding = 8,
 	MenuFadeTime = 0.2
 })
+
+local Tabs = {
+	-- Creates a new tab titled Main
+	Main = Window:AddTab("Main"),
+	["UI Settings"] = Window:AddTab("UI Settings"),
+}
+
+local AutoFarmGroupBox = Tabs.Main:AddLeftGroupbox("Autofarm")
+
+AutoFarmGroupBox:AddToggle("LevelAutofarm", {
+	Text = "Autofarm [Level]",
+	Tooltip = "Autofarm current best level quest", -- Information shown when you hover over the toggle
+	DisabledTooltip = "Not avaliable", -- Information shown when you hover over the toggle while it's disabled
+
+	Default = false, -- Default value (true / false)
+	Disabled = false, -- Will disable the toggle (true / false)
+	Visible = true, -- Will make the toggle invisible (true / false)
+	Risky = false, -- Makes the text red (the color can be changed using Library.RiskColor) (Default value = false)
+
+	Callback = function(Value)
+		print("[cb] MyToggle changed to:", Value)
+	end
+})
+
+
+
+-- print(HttpService:JSONEncode(Toggles))
+-- print(HttpService:JSONEncode(Options))
+--// Variables
+
+local Base = "https://raw.githubusercontent.com/mrqwenzy/BloxFruits/main/Main/Modules/"
+
+local Modules = {
+    Hitter = Base .. "Hitter.lua",
+}
+
+for Name, Link in Modules do
+    Modules[Name] = loadstring(game:HttpGet(Link))()
+end
+
+print("loaded?")
+
+
+
+--// End
+local MenuGroup = Tabs["UI Settings"]:AddLeftGroupbox("Menu")
+
+MenuGroup:AddToggle("KeybindMenuOpen", { Default = Library.KeybindFrame.Visible, Text = "Open Keybind Menu", Callback = function(value) Library.KeybindFrame.Visible = value end})
+
+
+MenuGroup:AddDivider()
+MenuGroup:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", { Default = "RightControl", NoUI = true, Text = "Menu keybind" })
+MenuGroup:AddButton("Unload", function() Library:Unload() end)
+
+ThemeManager:SetLibrary(Library)
+SaveManager:SetLibrary(Library)
+SaveManager:IgnoreThemeSettings()
+SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
+
+ThemeManager:SetFolder("!QwenzyHub")
+SaveManager:SetFolder("!QwenzyHub/BloxFruits")
+
+SaveManager:BuildConfigSection(Tabs["UI Settings"])
+
+ThemeManager:ApplyToTab(Tabs["UI Settings"])
+
+SaveManager:LoadAutoloadConfig()
