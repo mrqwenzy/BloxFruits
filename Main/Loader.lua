@@ -80,8 +80,8 @@ AutoFarmSettingGroupBox:AddToggle("FastAttack", {
 
 AutoFarmSettingGroupBox:AddSlider("FastAttackDelay", {
     Text = "Attack delay",
-    Default = 0.175,
-    Min = 0.05,
+    Default = 0.2,
+    Min = 0.175,
     Max = 1,
     Rounding = 3,
     Compact = false,
@@ -101,30 +101,33 @@ AutoFarmSettingGroupBox:AddSlider("FastAttackDelay", {
 -- print(HttpService:JSONEncode(Options))
 --// Variables
 print("Loading modules")
-local Base = "https://api.github.com/repos/mrqwenzy/BloxFruits/contents/Main/"
 
-local Modules = {
+local Base = "https://raw.githubusercontent.com/mrqwenzy/BloxFruits/main/Main/"
+
+local ModulePaths = {
     Hitter = "Modules/Hitter.lua",
     GetClosestMobs = "Functions/GetClosestMobs.lua",
 }
 
-for Name, Path in Modules do
+local Modules = {}
+
+for Name, Path in ModulePaths do
+    print("Loading:", Name)
+
     local Response = request({
-        Url = Base .. Path .. "?ref=main",
+        Url = Base .. Path,
         Method = "GET",
-        Headers = {
-            ["Accept"] = "application/vnd.github.raw+json",
-            ["Cache-Control"] = "no-cache",
-        },
     })
 
-    assert(Response.StatusCode == 200, Name .. ": HTTP " .. Response.StatusCode)
+    assert(Response.StatusCode == 200, Name .. ": HTTP " .. Response.StatusCode .. " - " .. tostring(Response.Body))
 
-    Modules[Name] = loadstring(Response.Body)()
+    local Compile = loadstring(Response.Body)
+    assert(Compile, Name .. ": " .. tostring(Response.Body))
+
+    Modules[Name] = Compile()
 end
 
-print("loaded?")
-
+print("Modules loaded successfully")
 --// Connectionss
 
 -- Autoattack
@@ -136,9 +139,9 @@ task.spawn(function()
             warn("Library unloaded")
             break
         end
+        print(Options.FastAttackDelay.Value)
 
-        task.wait(1)
-        print(HttpService:JSONEncode(Options.FastAttackDelay.Value))
+        task.wait(Options.FastAttackDelay.Value)
 
         local Success, Error = xpcall(function()
             if Toggles.FastAttack.Value then

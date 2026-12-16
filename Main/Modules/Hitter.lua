@@ -41,7 +41,6 @@ local LimbPriority = {
     "LeftFoot",
 }
 
--- Use WaitForChild so init doesn't race the folder being replicated
 local Net = ReplicatedStorage:WaitForChild("Modules", 10) and ReplicatedStorage.Modules:WaitForChild("Net", 10)
 
 if not Net then
@@ -92,6 +91,47 @@ local function Initialize()
     end
 end
 
+-- Recursively unwrap ANY input shape into a flat list of Instances.
+-- Handles:
+--   Instance                        -> {instance}
+--   {Model = npc}                   -> {npc}
+--   {npc1, npc2}                    -> {npc1, npc2}
+--   { {Model = npc1}, {Model = npc2} } -> {npc1, npc2}
+--   { {Model = npc1}, npc2 }        -> {npc1, npc2}
+--   {Model = {npc1, npc2}}          -> {npc1, npc2}
+--   any nesting of the above
+local function ExtractInstances(Target, Out, Depth)
+    Depth = Depth or 0
+    if Depth > 5 then
+        return
+    end
+
+    if typeof(Target) == "Instance" then
+        table.insert(Out, Target)
+        return
+    end
+
+    if type(Target) ~= "table" then
+        return
+    end
+
+    if Target.Model ~= nil then
+        ExtractInstances(Target.Model, Out, Depth + 1)
+    end
+
+    for _, Sub in ipairs(Target) do
+        ExtractInstances(Sub, Out, Depth + 1)
+    end
+end
+
+local function ResolveModel(Part)
+    return Part:FindFirstAncestorOfClass("Model") or Part
+end
+
+local function MakeEntry(Part, Model)
+    return { Part = Part, Model = Model or ResolveModel(Part) }
+end
+
 local function AddTargetPart(Target, Parts, Seen)
     if typeof(Target) ~= "Instance" then
         return
@@ -100,7 +140,7 @@ local function AddTargetPart(Target, Parts, Seen)
     if Target:IsA("BasePart") then
         if ValidLimbNames[Target.Name] and not Seen[Target] then
             Seen[Target] = true
-            table.insert(Parts, Target)
+            table.insert(Parts, MakeEntry(Target))
         end
         return
     end
@@ -113,7 +153,7 @@ local function AddTargetPart(Target, Parts, Seen)
         local Part = Target:FindFirstChild(LimbName, true)
         if Part and Part:IsA("BasePart") and not Seen[Part] then
             Seen[Part] = true
-            table.insert(Parts, Part)
+            table.insert(Parts, MakeEntry(Part, Target))
             return
         end
     end
@@ -130,42 +170,46 @@ local function SendHit(Target)
         return false, "Hit registration is busy."
     end
 
-    local Parts, Seen = {}, {}
+    local Instances = {}
+    ExtractInstances(Target, Instances)
 
-    -- ✅ FIX: handle dict {Model=...}, array of entries, or bare Instance
-    if typeof(Target) == "table" then
-        if Target.Model then
-            AddTargetPart(Target.Model, Parts, Seen)
-        else
-            for _, Item in ipairs(Target) do
-                if type(Item) == "table" and Item.Model then
-                    AddTargetPart(Item.Model, Parts, Seen)
-                else
-                    AddTargetPart(Item, Parts, Seen)
-                end
-            end
-        end
-    else
-        AddTargetPart(Target, Parts, Seen)
+    local Parts, Seen = {}, {}
+    for _, Inst in ipairs(Instances) do
+        AddTargetPart(Inst, Parts, Seen)
     end
 
     if #Parts == 0 then
         return false, "No supported hit parts found on target."
     end
 
+    local IsMulti = #Parts > 1
     Sending = true
-    for _, Part in ipairs(Parts) do
-        local Ok, Err = pcall(RegisterHitEvent.FireServer, RegisterHitEvent, Part)
-        if not Ok then
-            Sending = false
-            return false, tostring(Err)
+
+    -- Single-target: preserve legacy behavior (per-part FireServer before the
+    -- combined call). Multi-target: skip it and fire only the combined call,
+    -- matching the Cobalt example exactly.
+    if not IsMulti then
+        for _, Entry in ipairs(Parts) do
+            local Ok, Err = pcall(RegisterHitEvent.FireServer, RegisterHitEvent, Entry.Part)
+            if not Ok then
+                Sending = false
+                return false, tostring(Err)
+            end
         end
     end
 
-    local PrimaryPart = table.remove(Parts, 1)
+    local PrimaryEntry = table.remove(Parts, 1)
+    local PrimaryPart = PrimaryEntry.Part
+
+    -- Wire format: { {Model, LimbPart}, {Model, LimbPart}, ... }
+    local HitData = {}
+    for _, Entry in ipairs(Parts) do
+        table.insert(HitData, { Entry.Model, Entry.Part })
+    end
+
     task.wait()
 
-    local Resumed, ResumeError = coroutine.resume(HitThread, PrimaryPart, Parts)
+    local Resumed, ResumeError = coroutine.resume(HitThread, PrimaryPart, HitData)
     Sending = false
     if not Resumed then
         warn("[Qwenzy] Hit registration failed: " .. tostring(ResumeError))
