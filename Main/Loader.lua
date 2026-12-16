@@ -46,6 +46,7 @@ local Tabs = {
 local AutoFarmGroupBox = Tabs.Main:AddLeftGroupbox("Autofarm")
 local AutoFarmSettingGroupBox = Tabs.Main:AddRightGroupbox("Setting")
 
+-- autofarm
 AutoFarmGroupBox:AddToggle("LevelAutofarm", {
     Text = "Autofarm [Level]",
     Tooltip = "Autofarm current best level quest", -- Information shown when you hover over the toggle
@@ -61,6 +62,7 @@ AutoFarmGroupBox:AddToggle("LevelAutofarm", {
     end,
 })
 
+-- farm settings
 AutoFarmSettingGroupBox:AddToggle("FastAttack", {
     Text = "Fast attack",
     Tooltip = "Minimum delay between clicks", -- Information shown when you hover over the toggle
@@ -76,10 +78,29 @@ AutoFarmSettingGroupBox:AddToggle("FastAttack", {
     end,
 })
 
-print(HttpService:JSONEncode(Toggles))
-print(HttpService:JSONEncode(Options))
---// Variables
+AutoFarmSettingGroupBox:AddSlider("FastAttackDelay", {
+    Text = "Attack delay",
+    Default = 0.175,
+    Min = 0.05,
+    Max = 1,
+    Rounding = 3,
+    Compact = false,
 
+    Callback = function(Value)
+        print("[cb] MySlider was changed! New value:", Value)
+    end,
+
+    Tooltip = "I am a slider!", -- Information shown when you hover over the slider
+    DisabledTooltip = "I am disabled!", -- Information shown when you hover over the slider while it's disabled
+
+    Disabled = false, -- Will disable the slider (true / false)
+    Visible = true, -- Will make the slider invisible (true / false)
+})
+
+-- print(HttpService:JSONEncode(Toggles))
+-- print(HttpService:JSONEncode(Options))
+--// Variables
+print("Loading modules")
 local Base = "https://api.github.com/repos/mrqwenzy/BloxFruits/contents/Main/"
 
 local Modules = {
@@ -117,6 +138,7 @@ task.spawn(function()
         end
 
         task.wait(1)
+        print(HttpService:JSONEncode(Options.FastAttackDelay.Value))
 
         local Success, Error = xpcall(function()
             if Toggles.FastAttack.Value then
