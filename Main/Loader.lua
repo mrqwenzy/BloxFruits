@@ -16,55 +16,68 @@ Library.ShowToggleFrameInKeybinds = true -- Make toggle keybinds work inside the
 Library.ShowCustomCursor = false -- Toggles the Linoria cursor globaly (Default value = true)
 Library.NotifySide = "Left" -- Changes the side of the notifications globaly (Left, Right) (Default value = Left)
 
-
 local Window = Library:CreateWindow({
-	-- Set Center to true if you want the menu to appear in the center
-	-- Set AutoShow to true if you want the menu to appear when it is created
-	-- Set Resizable to true if you want to have in-game resizable Window
-	-- Set ShowCustomCursor to false if you don't want to use the Linoria cursor
-	-- Set UnlockMouseWhileOpen to false if you don't want to unlock the mouse when the UI is toggled
-	-- NotifySide = Changes the side of the notifications (Left, Right) (Default value = Left)
-	-- Position and Size are also valid options here
-	-- but you do not need to define them unless you are changing them :)
+    -- Set Center to true if you want the menu to appear in the center
+    -- Set AutoShow to true if you want the menu to appear when it is created
+    -- Set Resizable to true if you want to have in-game resizable Window
+    -- Set ShowCustomCursor to false if you don't want to use the Linoria cursor
+    -- Set UnlockMouseWhileOpen to false if you don't want to unlock the mouse when the UI is toggled
+    -- NotifySide = Changes the side of the notifications (Left, Right) (Default value = Left)
+    -- Position and Size are also valid options here
+    -- but you do not need to define them unless you are changing them :)
 
-	Title = "Qwenzy hub",
-	Center = true,
-	AutoShow = true,
-	Resizable = true,
-	ShowCustomCursor = false,
-	UnlockMouseWhileOpen = true,
-	NotifySide = "Left",
-	TabPadding = 8,
-	MenuFadeTime = 0.2
+    Title = "Qwenzy hub",
+    Center = true,
+    AutoShow = true,
+    Resizable = true,
+    ShowCustomCursor = false,
+    UnlockMouseWhileOpen = true,
+    NotifySide = "Left",
+    TabPadding = 8,
+    MenuFadeTime = 0.2,
 })
 
 local Tabs = {
-	-- Creates a new tab titled Main
-	Main = Window:AddTab("Main"),
-	["UI Settings"] = Window:AddTab("UI Settings"),
+    -- Creates a new tab titled Main
+    Main = Window:AddTab("Main"),
+    ["UI Settings"] = Window:AddTab("UI Settings"),
 }
 
 local AutoFarmGroupBox = Tabs.Main:AddLeftGroupbox("Autofarm")
+local AutoFarmSettingGroupBox = Tabs.Main:AddRightGroupbox("Setting")
 
 AutoFarmGroupBox:AddToggle("LevelAutofarm", {
-	Text = "Autofarm [Level]",
-	Tooltip = "Autofarm current best level quest", -- Information shown when you hover over the toggle
-	DisabledTooltip = "Not avaliable", -- Information shown when you hover over the toggle while it's disabled
+    Text = "Autofarm [Level]",
+    Tooltip = "Autofarm current best level quest", -- Information shown when you hover over the toggle
+    DisabledTooltip = "Not avaliable", -- Information shown when you hover over the toggle while it's disabled
 
-	Default = false, -- Default value (true / false)
-	Disabled = false, -- Will disable the toggle (true / false)
-	Visible = true, -- Will make the toggle invisible (true / false)
-	Risky = false, -- Makes the text red (the color can be changed using Library.RiskColor) (Default value = false)
+    Default = false, -- Default value (true / false)
+    Disabled = false, -- Will disable the toggle (true / false)
+    Visible = true, -- Will make the toggle invisible (true / false)
+    Risky = false, -- Makes the text red (the color can be changed using Library.RiskColor) (Default value = false)
 
-	Callback = function(Value)
-		print("[cb] MyToggle changed to:", Value)
-	end
+    Callback = function(Value)
+        print("[cb] MyToggle changed to:", Value)
+    end,
 })
 
+AutoFarmSettingGroupBox:AddToggle("FastAttack", {
+    Text = "Fast attack",
+    Tooltip = "Minimum delay between clicks", -- Information shown when you hover over the toggle
+    DisabledTooltip = "Not avaliable", -- Information shown when you hover over the toggle while it's disabled
 
+    Default = false, -- Default value (true / false)
+    Disabled = false, -- Will disable the toggle (true / false)
+    Visible = true, -- Will make the toggle invisible (true / false)
+    Risky = false, -- Makes the text red (the color can be changed using Library.RiskColor) (Default value = false)
 
--- print(HttpService:JSONEncode(Toggles))s
--- print(HttpService:JSONEncode(Options))
+    Callback = function(Value)
+        print("[cb] MyToggle changed to:", Value)
+    end,
+})
+
+print(HttpService:JSONEncode(Toggles))
+print(HttpService:JSONEncode(Options))
 --// Variables
 
 local Base = "https://api.github.com/repos/mrqwenzy/BloxFruits/contents/Main/"
@@ -80,8 +93,8 @@ for Name, Path in Modules do
         Method = "GET",
         Headers = {
             ["Accept"] = "application/vnd.github.raw+json",
-            ["Cache-Control"] = "no-cache"
-        }
+            ["Cache-Control"] = "no-cache",
+        },
     })
 
     assert(Response.StatusCode == 200, Name .. ": HTTP " .. Response.StatusCode)
@@ -95,36 +108,55 @@ print("loaded?")
 
 -- Autoattack
 task.spawn(function()
-    while not Library.Unloaded do
-        task.wait(.1)
+    print("Task started")
+
+    while true do
+        if Library.Unloaded then
+            warn("Library unloaded")
+            break
+        end
+
+        task.wait(1)
 
         local Success, Error = xpcall(function()
+            if Toggles.FastAttack.Value then
+                print("Fast attack on")
 
-            local Mobs = Modules.GetClosestMobs({
-                Multi = false,
-                Distance = 100
-            })
+                local Mobs = Modules.GetClosestMobs({
+                    Multi = false,
+                    Distance = 100,
+                })
 
-			Modules.Hitter.SendHit(Mobs)
-			
+                print("Mobs:", Mobs)
+
+                Modules.Hitter.SendHit(Mobs)
+            else
+                print("Fast attack off")
+            end
         end, debug.traceback)
 
         if not Success then
-            warn(Error)
+            warn("LOOP ERROR:", Error)
         end
     end
-
-    warn("unloaded")
 end)
 --// End
 local MenuGroup = Tabs["UI Settings"]:AddLeftGroupbox("Menu")
 
-MenuGroup:AddToggle("KeybindMenuOpen", { Default = Library.KeybindFrame.Visible, Text = "Open Keybind Menu", Callback = function(value) Library.KeybindFrame.Visible = value end})
-
+MenuGroup:AddToggle("KeybindMenuOpen", {
+    Default = Library.KeybindFrame.Visible,
+    Text = "Open Keybind Menu",
+    Callback = function(value)
+        Library.KeybindFrame.Visible = value
+    end,
+})
 
 MenuGroup:AddDivider()
-MenuGroup:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", { Default = "RightControl", NoUI = true, Text = "Menu keybind" })
-MenuGroup:AddButton("Unload", function() Library:Unload() end)
+MenuGroup:AddLabel("Menu bind")
+    :AddKeyPicker("MenuKeybind", { Default = "RightControl", NoUI = true, Text = "Menu keybind" })
+MenuGroup:AddButton("Unload", function()
+    Library:Unload()
+end)
 
 ThemeManager:SetLibrary(Library)
 SaveManager:SetLibrary(Library)
