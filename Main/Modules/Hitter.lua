@@ -75,9 +75,9 @@ local function Initialize()
             local Token = tostring(Players.LocalPlayer.UserId):sub(2, 4) .. tostring(coroutine.running()):sub(11, 15)
 
             while true do
-                RegisterAttackEvent:FireServer(2, 1)
-                task.wait()
                 local TargetLimb, HitData = coroutine.yield()
+                RegisterAttackEvent:FireServer(0.4)
+                task.wait()
                 RegisterHitEvent:FireServer(TargetLimb, HitData, nil, Token)
             end
         end)
