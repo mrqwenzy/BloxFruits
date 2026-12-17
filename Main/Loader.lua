@@ -2,6 +2,7 @@
 
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local repo = "https://raw.githubusercontent.com/mstudio45/LinoriaLib/main/"
 
@@ -57,9 +58,7 @@ AutoFarmGroupBox:AddToggle("LevelAutofarm", {
     Visible = true, -- Will make the toggle invisible (true / false)
     Risky = false, -- Makes the text red (the color can be changed using Library.RiskColor) (Default value = false)
 
-    Callback = function(Value)
-        print("[cb] MyToggle changed to:", Value)
-    end,
+    Callback = function(Value) end,
 })
 
 -- farm settings
@@ -73,9 +72,7 @@ AutoFarmSettingGroupBox:AddToggle("FastAttack", {
     Visible = true, -- Will make the toggle invisible (true / false)
     Risky = false, -- Makes the text red (the color can be changed using Library.RiskColor) (Default value = false)
 
-    Callback = function(Value)
-        print("[cb] MyToggle changed to:", Value)
-    end,
+    Callback = function(Value) end,
 })
 
 AutoFarmSettingGroupBox:AddSlider("FastAttackDelay", {
@@ -86,11 +83,52 @@ AutoFarmSettingGroupBox:AddSlider("FastAttackDelay", {
     Rounding = 3,
     Compact = false,
 
-    Callback = function(Value)
-        print("[cb] MySlider was changed! New value:", Value)
-    end,
+    Callback = function(Value) end,
 
-    Tooltip = "I am a slider!", -- Information shown when you hover over the slider
+    Tooltip = "Delay between clicks", -- Information shown when you hover over the slider
+    DisabledTooltip = "I am disabled!", -- Information shown when you hover over the slider while it's disabled
+
+    Disabled = false, -- Will disable the slider (true / false)
+    Visible = true, -- Will make the slider invisible (true / false)
+})
+
+AutoFarmSettingGroupBox:AddToggle("MultiAttack", {
+    Text = "Multi attack",
+    Tooltip = "Attack all enemies instead of one", -- Information shown when you hover over the toggle
+    DisabledTooltip = "Not avaliable", -- Information shown when you hover over the toggle while it's disabled
+
+    Default = true, -- Default value (true / false)
+    Disabled = false, -- Will disable the toggle (true / false)
+    Visible = true, -- Will make the toggle invisible (true / false)
+    Risky = false, -- Makes the text red (the color can be changed using Library.RiskColor) (Default value = false)
+
+    Callback = function(Value) end,
+})
+
+AutoFarmSettingGroupBox:AddToggle("BringMobs", {
+    Text = "Bring mobs",
+    Tooltip = "Bring near mobs, great for multi attack", -- Information shown when you hover over the toggle
+    DisabledTooltip = "Not avaliable", -- Information shown when you hover over the toggle while it's disabled
+
+    Default = false, -- Default value (true / false)
+    Disabled = false, -- Will disable the toggle (true / false)
+    Visible = true, -- Will make the toggle invisible (true / false)
+    Risky = false, -- Makes the text red (the color can be changed using Library.RiskColor) (Default value = false)
+
+    Callback = function(Value) end,
+})
+
+AutoFarmSettingGroupBox:AddSlider("BringRange", {
+    Text = "Bring range",
+    Default = 350,
+    Min = 150,
+    Max = 400,
+    Rounding = 1,
+    Compact = false,
+
+    Callback = function(Value) end,
+
+    Tooltip = "Range for bringing mobs", -- Information shown when you hover over the slider
     DisabledTooltip = "I am disabled!", -- Information shown when you hover over the slider while it's disabled
 
     Disabled = false, -- Will disable the slider (true / false)
@@ -107,6 +145,7 @@ local Base = "https://raw.githubusercontent.com/mrqwenzy/BloxFruits/main/Main/"
 local ModulePaths = {
     Hitter = "Modules/Hitter.lua",
     GetClosestMobs = "Functions/GetClosestMobs.lua",
+    BringMobs = "Functions/BringMobs.lua",
 }
 
 local Modules = {}
@@ -130,7 +169,8 @@ end
 print("Modules loaded successfully")
 --// Connectionss
 
--- Autoattack
+-- Autoattack=
+
 task.spawn(function()
     print("Task started")
 
@@ -139,7 +179,6 @@ task.spawn(function()
             warn("Library unloaded")
             break
         end
-        print(Options.FastAttackDelay.Value)
 
         task.wait(Options.FastAttackDelay.Value)
 
@@ -148,12 +187,14 @@ task.spawn(function()
                 print("Fast attack on")
 
                 local Mobs = Modules.GetClosestMobs({
-                    Multi = false,
+                    Multi = Toggles.MultiAttack.Value,
                     Distance = 100,
                 })
 
                 print("Mobs:", Mobs)
-
+                if #Mobs > 1 and Toggles.BringMobs.Value then
+                    Modules.BringMobs(Mobs[1], Mobs, Options.BringDistance.Value)
+                end
                 Modules.Hitter.SendHit(Mobs)
             else
                 print("Fast attack off")
