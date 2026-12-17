@@ -193,7 +193,7 @@ task.spawn(function()
 
                 print("Mobs:", Mobs)
                 if #Mobs > 1 and Toggles.BringMobs.Value then
-                    Modules.BringMobs(Mobs[1], Mobs, Options.BringDistance.Value)
+                    Modules.BringMobs(Mobs[1], Mobs, Options.BringRange.Value)
                 end
                 Modules.Hitter.SendHit(Mobs)
             else

@@ -55,4 +55,4 @@ local function BringMobs(MainTarget, Targets, BringDistance)
         warn("Not network onwer main")
     end
 end
-return { BringMobs = BringMobs }
+return BringMobs
