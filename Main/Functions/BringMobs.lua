@@ -32,6 +32,9 @@ local function LerpPart(Part, TargetPart)
 end
 
 local function BringMobs(MainTarget, Targets, BringDistance)
+    if not MainTarget then
+        return
+    end
     for _, Target in Targets do
         if Target == MainTarget then
             --// skip self

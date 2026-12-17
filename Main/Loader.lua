@@ -207,11 +207,12 @@ task.spawn(function()
                     if Character then
                         local Humr = Character:FindFirstChild("HumanoidRootPart")
                         if Humr then
+                            BringPart.CFrame = Humr.CFrame * CFrame.new(0, -1, -20)
                             local BringMobs = Modules.GetClosestMobs({
                                 Multi = Toggles.MultiAttack.Value,
                                 Distance = Options.BringRange.Value,
                             })
-                            Modules.BringMobs(BringMobs[1], BringMobs, Options.BringRange.Value)
+                            Modules.BringMobs(BringPart, BringMobs, Options.BringRange.Value)
                         end
                     end
                 end
