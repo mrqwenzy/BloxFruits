@@ -1,5 +1,4 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local Quests = require(ReplicatedStorage:WaitForChild("Quests"))
 
 local function GetCurrentQuest(Level: number)
@@ -15,7 +14,7 @@ local function GetCurrentQuest(Level: number)
                     local Req = Stage.LevelReq or 0
                     if Req <= Level and Req > BestReq then
                         BestReq = Req
-                        BestQuest = QuestKey -- PascalCase key, e.g. "JungleQuest"
+                        BestQuest = QuestKey --  key, e.g. "JungleQuest"
                         BestStageNum = StageNum -- 1-based
                         BestStageData = Stage
                     end

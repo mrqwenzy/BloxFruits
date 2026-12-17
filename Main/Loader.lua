@@ -39,6 +39,39 @@ local Window = Library:CreateWindow({
     MenuFadeTime = 0.2,
 })
 
+--// Variables
+print("Loading modules")
+
+local Base = "https://raw.githubusercontent.com/mrqwenzy/BloxFruits/main/Main/"
+
+local ModulePaths = {
+    Hitter = "Modules/Hitter.lua",
+    GetClosestMobs = "Functions/GetClosestMobs.lua",
+    GetLevelQuest = "Functions/GetLevelQuest.lua",
+    BringMobs = "Functions/BringMobs.lua",
+}
+
+local Modules = {}
+
+for Name, Path in ModulePaths do
+    print("Loading:", Name)
+
+    local Response = request({
+        Url = Base .. Path,
+        Method = "GET",
+    })
+
+    assert(Response.StatusCode == 200, Name .. ": HTTP " .. Response.StatusCode .. " - " .. tostring(Response.Body))
+
+    local Compile = loadstring(Response.Body)
+    assert(Compile, Name .. ": " .. tostring(Response.Body))
+
+    Modules[Name] = Compile()
+end
+
+print("Modules loaded successfully")
+
+--// UI
 local Tabs = {
     -- Creates a new tab titled Main
     Main = Window:AddTab("Main"),
@@ -59,7 +92,18 @@ AutoFarmGroupBox:AddToggle("LevelAutofarm", {
     Visible = true, -- Will make the toggle invisible (true / false)
     Risky = false, -- Makes the text red (the color can be changed using Library.RiskColor) (Default value = false)
 
-    Callback = function(Value) end,
+    Callback = function(Value)
+        if Value then
+            local Level = Players.LocalPlayer.Data.Level and Players.LocalPlayer.Data.Level.Value
+            if Players.LocalPlayer.Data.Level then
+                local QuestName, QuestKey = Modules.GetLevelQuest(Level)
+                if QuestName and QuestKey then
+                    local Event = game:GetService("ReplicatedStorage").Remotes.CommF_
+                    Event:InvokeServer("StartQuest", QuestName, QuestKey)
+                end
+            end
+        end
+    end,
 })
 
 -- farm settings
@@ -138,36 +182,7 @@ AutoFarmSettingGroupBox:AddSlider("BringRange", {
 
 -- print(HttpService:JSONEncode(Toggles))
 -- print(HttpService:JSONEncode(Options))
---// Variables
-print("Loading modules")
 
-local Base = "https://raw.githubusercontent.com/mrqwenzy/BloxFruits/main/Main/"
-
-local ModulePaths = {
-    Hitter = "Modules/Hitter.lua",
-    GetClosestMobs = "Functions/GetClosestMobs.lua",
-    BringMobs = "Functions/BringMobs.lua",
-}
-
-local Modules = {}
-
-for Name, Path in ModulePaths do
-    print("Loading:", Name)
-
-    local Response = request({
-        Url = Base .. Path,
-        Method = "GET",
-    })
-
-    assert(Response.StatusCode == 200, Name .. ": HTTP " .. Response.StatusCode .. " - " .. tostring(Response.Body))
-
-    local Compile = loadstring(Response.Body)
-    assert(Compile, Name .. ": " .. tostring(Response.Body))
-
-    Modules[Name] = Compile()
-end
-
-print("Modules loaded successfully")
 --// Connectionss
 
 -- Autoattack=
@@ -186,6 +201,7 @@ task.spawn(function()
     local RayParams = RaycastParams.new()
     RayParams.FilterType = Enum.RaycastFilterType.Include
     RayParams:AddToFilter(workspace:FindFirstChild("Map"))
+
     while true do
         if Library.Unloaded then
             warn("Library unloaded")
@@ -245,6 +261,7 @@ task.spawn(function()
         end
     end
 end)
+
 --// End
 local MenuGroup = Tabs["UI Settings"]:AddLeftGroupbox("Menu")
 
