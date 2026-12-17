@@ -32,27 +32,21 @@ local function LerpPart(Part, TargetPart)
 end
 
 local function BringMobs(MainTarget, Targets, BringDistance)
-    local MainHumr = MainTarget.Model:FindFirstChild("HumanoidRootPart")
-
-    if MainHumr and isnetworkowner(MainHumr) then
-        for _, Target in Targets do
-            if Target == MainTarget then
-                --// skip self
-                continue
-            end
-
-            local Humr = Target.Model:FindFirstChild("HumanoidRootPart")
-            if Humr and isnetworkowner(Humr) then
-                --// accepted
-                if (Humr.Position - MainHumr.Position).Magnitude <= BringDistance then
-                    LerpPart(Humr, MainHumr)
-                end
-            else
-                warn("Not network onwer secondary")
-            end
+    for _, Target in Targets do
+        if Target == MainTarget then
+            --// skip self
+            continue
         end
-    else
-        warn("Not network onwer main")
+
+        local Humr = Target.Model:FindFirstChild("HumanoidRootPart")
+        if Humr and isnetworkowner(Humr) then
+            --// accepted
+            if (Humr.Position - MainTarget.Position).Magnitude <= BringDistance then
+                LerpPart(Humr, MainTarget)
+            end
+        else
+            warn("Not network onwer secondary")
+        end
     end
 end
 return BringMobs

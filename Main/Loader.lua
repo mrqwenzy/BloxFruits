@@ -1,6 +1,7 @@
 --!native
 
 local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
@@ -174,9 +175,18 @@ print("Modules loaded successfully")
 task.spawn(function()
     print("Task started")
 
+    local BringPart = Instance.new("Part")
+    BringPart.BrickColor = BrickColor.Green()
+    BringPart.Shape = Enum.PartType.Ball
+    BringPart.CFrame = CFrame.new(1, 1, 1)
+    BringPart.CanCollide = false
+    BringPart.Anchored = true
+    BringPart.Parent = workspace.Terrain
+
     while true do
         if Library.Unloaded then
             warn("Library unloaded")
+            BringPart:Destroy()
             break
         end
 
@@ -192,9 +202,20 @@ task.spawn(function()
                 })
 
                 print("Mobs:", Mobs)
-                if #Mobs > 1 and Toggles.BringMobs.Value then
-                    Modules.BringMobs(Mobs[1], Mobs, Options.BringRange.Value)
+                if Toggles.BringMobs.Value then
+                    local Character = Players.LocalPlayer.Character
+                    if Character then
+                        local Humr = Character:FindFirstChild("HumanoidRootPart")
+                        if Humr then
+                            local BringMobs = Modules.GetClosestMobs({
+                                Multi = Toggles.MultiAttack.Value,
+                                Distance = Options.BringRange.Value,
+                            })
+                            Modules.BringMobs(BringMobs[1], BringMobs, Options.BringRange.Value)
+                        end
+                    end
                 end
+
                 Modules.Hitter.SendHit(Mobs)
             else
                 print("Fast attack off")
