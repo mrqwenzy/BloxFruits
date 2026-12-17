@@ -183,6 +183,9 @@ task.spawn(function()
     BringPart.Anchored = true
     BringPart.Parent = workspace.Terrain
 
+    local RayParams = RaycastParams.new()
+    RayParams.FilterType = Enum.RaycastFilterType.Include
+    RayParams:AddToFilter(workspace:FindFirstChild("Map"))
     while true do
         if Library.Unloaded then
             warn("Library unloaded")
@@ -207,7 +210,21 @@ task.spawn(function()
                     if Character then
                         local Humr = Character:FindFirstChild("HumanoidRootPart")
                         if Humr then
-                            BringPart.CFrame = Humr.CFrame * CFrame.new(0, -1, -20)
+                            local OnGround = workspace:Raycast(Humr.Position, Vector3.new(0, -20, 0), RayParams)
+
+                            if not OnGround then
+                                BringPart.CFrame = Humr.CFrame * CFrame.new(0, -20, 0)
+                            else
+                                local Velocity = Humr.Velocity :: Vector3
+                                Velocity = Vector3.new(
+                                    math.max(math.min(Velocity.X, 10), -10),
+                                    0,
+                                    math.max(math.min(Velocity.Z, 10), -10)
+                                )
+                                BringPart.CFrame = Humr.CFrame * CFrame.new(0, -1, -20)
+                                BringPart.Position = BringPart.Position + Velocity
+                            end
+
                             local BringMobs = Modules.GetClosestMobs({
                                 Multi = Toggles.MultiAttack.Value,
                                 Distance = Options.BringRange.Value,
