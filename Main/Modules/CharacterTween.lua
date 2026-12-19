@@ -1,3 +1,12 @@
+-- CharacterTweener
+-- Constant-speed character tweening. NO anchoring, NO Humanoid state changes.
+--  - CFrame or Vector3 target, Speed in studs/sec (always linear, exact)
+--  - Each frame the root is placed at StartPos + Dir * Speed * elapsed
+--    and its velocity is set to Dir * Speed (physics agrees with the motion,
+--    so no gravity build-up, no fighting, animations/state stay natural)
+--  - Velocity is zeroed at the end / on cancel -> no fling
+--  - One shared loop for all tweens; chaining and re-tweening is seamless
+
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 
@@ -5,19 +14,6 @@ local CharacterTweener = {}
 
 local Active = {} -- [Model] = Session
 local Loop = nil
-
--- Session = {
---   RootPart, Humanoid, OriginalAnchored, Connections = {}, Motion = {...}|nil
--- }
-
-local function Restore(Session)
-    local RootPart = Session.RootPart
-    if RootPart and RootPart.Parent then
-        RootPart.AssemblyLinearVelocity = Vector3.zero
-        RootPart.AssemblyAngularVelocity = Vector3.zero
-        RootPart.Anchored = Session.OriginalAnchored
-    end
-end
 
 local function StopLoopIfIdle()
     if Loop and next(Active) == nil then
@@ -37,12 +33,17 @@ local function Release(Character, Session)
     end
     table.clear(Session.Connections)
 
-    Restore(Session)
+    local RootPart = Session.RootPart
+    if RootPart and RootPart.Parent then
+        RootPart.AssemblyLinearVelocity = Vector3.zero
+        RootPart.AssemblyAngularVelocity = Vector3.zero
+    end
+
     StopLoopIfIdle()
 end
 
 -- Ends the current motion. Callback runs first; if it starts a new tween the
--- character stays frozen, otherwise the session is released.
+-- session continues, otherwise it is released.
 local function Finish(Character, Completed)
     local Session = Active[Character]
     if not Session then
@@ -87,7 +88,7 @@ local function Step()
 
         local Elapsed = Now - Motion.StartTime
 
-        -- Linear speed: traveled = Speed * time (clamped)
+        -- Linear speed: traveled = Speed * time (clamped to the target)
         local Traveled = math.min(Motion.Speed * Elapsed, Motion.Distance)
         local Pos = Motion.StartPos + Motion.Direction * Traveled
 
@@ -99,13 +100,17 @@ local function Step()
         if Alpha >= 1 then
             RootPart.CFrame = CFrame.new(Motion.TargetPos) * Motion.FinalRot
             Finish(Character, true)
+        else
+            -- Keep physics consistent with the motion (cancels gravity/humanoid drift)
+            RootPart.AssemblyLinearVelocity = Motion.Direction * Motion.Speed
+            RootPart.AssemblyAngularVelocity = Vector3.zero
         end
     end
 end
 
 local function EnsureLoop()
     if not Loop then
-        Loop = RunService.Heartbeat:Connect(Step)
+        Loop = RunService.PreSimulation:Connect(Step)
     end
 end
 
@@ -194,11 +199,10 @@ function CharacterTweener.Tween(A, B, C, D)
         KeepRotation = (TargetRot == nil)
     end
 
-    -- Get or create the session. An existing session means the character is
-    -- already frozen, so we just swap the motion (no unfreeze flicker).
+    -- Get or create session (re-tweening just swaps the motion)
     local Session = Active[Character]
     if Session and Session.RootPart ~= RootPart then
-        Release(Character, Session) -- stale session (respawned root)
+        Release(Character, Session)
         Session = nil
     end
 
@@ -208,13 +212,9 @@ function CharacterTweener.Tween(A, B, C, D)
         if Old and Old.Callback then
             pcall(Old.Callback, false)
         end
-        -- Old callback may have started its own tween; if so, that one wins
-        -- only until this call overrides it below (this call is the latest).
     else
         Session = {
             RootPart = RootPart,
-            Humanoid = Humanoid,
-            OriginalAnchored = RootPart.Anchored,
             Connections = {},
             Motion = nil,
         }
@@ -236,11 +236,6 @@ function CharacterTweener.Tween(A, B, C, D)
         )
     end
 
-    -- Freeze (only the root part)
-    RootPart.Anchored = true
-    RootPart.AssemblyLinearVelocity = Vector3.zero
-    RootPart.AssemblyAngularVelocity = Vector3.zero
-
     local StartCFrame = RootPart.CFrame
     local StartPos = StartCFrame.Position
     local StartRot = StartCFrame - StartPos
@@ -254,7 +249,6 @@ function CharacterTweener.Tween(A, B, C, D)
     if Distance > 1e-6 then
         Duration = Distance / Speed
     else
-        -- Pure rotation: derive time from angle
         local Angle = math.acos(math.clamp(StartRot.LookVector:Dot(FinalRot.LookVector), -1, 1))
         Duration = (Angle * 4) / Speed
     end
