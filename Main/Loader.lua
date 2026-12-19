@@ -2,6 +2,7 @@
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
@@ -46,6 +47,7 @@ local Base = "https://raw.githubusercontent.com/mrqwenzy/BloxFruits/main/Main/"
 
 local ModulePaths = {
     Hitter = "Modules/Hitter.lua",
+    CharacterTween = "Modules/CharacterTween.lua",
     GetClosestMobs = "Functions/GetClosestMobs.lua",
     GetLevelQuest = "Functions/GetLevelQuest.lua",
     BringMobs = "Functions/BringMobs.lua",
@@ -179,20 +181,20 @@ AutoFarmSettingGroupBox:AddSlider("BringRange", {
 
 -- Autoattack=
 
+local BringPart = Instance.new("Part")
+BringPart.BrickColor = BrickColor.Green()
+BringPart.Shape = Enum.PartType.Ball
+BringPart.CFrame = CFrame.new(1, 1, 1)
+BringPart.CanCollide = false
+BringPart.Anchored = true
+BringPart.Parent = workspace.Terrain
+
+local RayParams = RaycastParams.new()
+RayParams.FilterType = Enum.RaycastFilterType.Include
+RayParams:AddToFilter(workspace:FindFirstChild("Map"))
+
 task.spawn(function()
     print("Task started")
-
-    local BringPart = Instance.new("Part")
-    BringPart.BrickColor = BrickColor.Green()
-    BringPart.Shape = Enum.PartType.Ball
-    BringPart.CFrame = CFrame.new(1, 1, 1)
-    BringPart.CanCollide = false
-    BringPart.Anchored = true
-    BringPart.Parent = workspace.Terrain
-
-    local RayParams = RaycastParams.new()
-    RayParams.FilterType = Enum.RaycastFilterType.Include
-    RayParams:AddToFilter(workspace:FindFirstChild("Map"))
 
     while true do
         if Library.Unloaded then
@@ -253,6 +255,8 @@ task.spawn(function()
         end
     end
 end)
+
+local Enemies = workspace.Enemies
 task.spawn(function()
     print("Task 2 started")
 
@@ -265,7 +269,7 @@ task.spawn(function()
             break
         end
 
-        task.wait(0.5)
+        task.wait(1)
 
         local Success, Error = xpcall(function()
             if Toggles.LevelAutofarm.Value then
@@ -275,10 +279,18 @@ task.spawn(function()
                     if Humr then
                         local Level = Players.LocalPlayer.Data.Level and Players.LocalPlayer.Data.Level.Value
                         if Players.LocalPlayer.Data.Level then
-                            local QuestName, QuestKey = Modules.GetLevelQuest(Level)
-                            if QuestName and QuestKey then
+                            local QuestKey, StageNum, StageData, MobName, Count = Modules.GetLevelQuest(Level)
+
+                            if QuestKey and StageNum then
+                                print(MobName, Count)
                                 local Event = game:GetService("ReplicatedStorage").Remotes.CommF_
-                                Event:InvokeServer("StartQuest", QuestName, QuestKey)
+                                Event:InvokeServer("StartQuest", QuestKey, StageNum)
+
+                                local Mob: Model = Enemies:FindFirstChild(MobName)
+                                    or ReplicatedStorage:FindFirstChild(MobName)
+                                local TargetPos = Mob.WorldPivot.Position + Vector3.new(0, 20, 0)
+
+                                Modules.CharacterTween.Tween(TargetPos)
                             end
                         end
                     end
