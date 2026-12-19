@@ -1,63 +1,108 @@
 -- CharacterTweener
--- High-quality character movement tweening module.
+-- Smooth character tweening module.
 --  - Accepts CFrame or Vector3 target
---  - Speed in studs/sec (rotation folded in)
---  - Auto-detects the local character when none is passed
---  - Cancels conflicting tweens, restores humanoid state, disconnects on
---    death / destruction / root removal / completion
+--  - Speed in studs/sec
+--  - Auto-detects the local character
+--  - Anchors the root part + zeroes velocity -> no flinging, no spinning
+--  - Heartbeat-driven interpolation -> smooth, no TweenService overhead
+--  - Cleans up on death / removal / cancel / completion
 
-local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 
 local CharacterTweener = {}
 
-local ActiveStates = {} -- [Model] = { Tween, Connections, Humanoid, RootPart, OriginalAutoRotate, OriginalPlatformStand }
+local ActiveTweens = {} -- [Model] = State
 
-local function DisconnectAll(Connections)
-    for _, Connection in Connections do
-        Connection:Disconnect()
+-- Easing helpers (alpha 0..1)
+local Easings = {
+    Linear = function(t)
+        return t
+    end,
+    Quad = function(t)
+        return t < 0.5 and 2 * t * t or 1 - (-2 * t + 2) ^ 2 / 2
+    end,
+    Cubic = function(t)
+        return t < 0.5 and 4 * t * t * t or 1 - (-2 * t + 2) ^ 3 / 2
+    end,
+    Sine = function(t)
+        return -(math.cos(math.pi * t) - 1) / 2
+    end,
+}
+
+local function GetEasing(Style)
+    if type(Style) == "function" then
+        return Style
     end
-    table.clear(Connections)
+    return Easings[Style or "Quad"] or Easings.Quad
 end
 
-local function Cleanup(Character)
-    local State = ActiveStates[Character]
-    if not State then
-        return
+local function Disconnect(State)
+    if State.Connection then
+        State.Connection:Disconnect()
+        State.Connection = nil
     end
+    for _, Conn in State.Connections do
+        Conn:Disconnect()
+    end
+    table.clear(State.Connections)
+end
 
-    ActiveStates[Character] = nil
+local function Restore(State)
+    local Humanoid = State.Humanoid
+    local RootPart = State.RootPart
 
-    if State.Tween then
+    if Humanoid and Humanoid.Parent then
         pcall(function()
-            State.Tween:Cancel()
+            Humanoid.AutoRotate = State.OriginalAutoRotate
+            Humanoid.PlatformStand = State.OriginalPlatformStand
         end)
     end
 
-    DisconnectAll(State.Connections)
+    if RootPart and RootPart.Parent then
+        pcall(function()
+            -- Kill any residual velocity so we don't fling on unanchor
+            RootPart.AssemblyLinearVelocity = Vector3.zero
+            RootPart.AssemblyAngularVelocity = Vector3.zero
+            RootPart.Anchored = State.OriginalAnchored
+        end)
+    end
+end
 
-    local Humanoid = State.Humanoid
-    if Humanoid and Humanoid.Parent then
-        Humanoid.AutoRotate = State.OriginalAutoRotate
-        Humanoid.PlatformStand = State.OriginalPlatformStand
+local function Cleanup(Character, Completed)
+    local State = ActiveTweens[Character]
+    if not State then
+        return
+    end
+    ActiveTweens[Character] = nil
+
+    Disconnect(State)
+    Restore(State)
+
+    if State.Callback then
+        task.spawn(State.Callback, Completed)
     end
 end
 
 function CharacterTweener.Cancel(Character)
     if Character then
-        Cleanup(Character)
+        Cleanup(Character, false)
     else
-        for Char in pairs(ActiveStates) do
-            Cleanup(Char)
+        local Snapshot = {}
+        for Char in pairs(ActiveTweens) do
+            table.insert(Snapshot, Char)
+        end
+        for _, Char in Snapshot do
+            Cleanup(Char, false)
         end
     end
 end
 
 function CharacterTweener.IsTweening(Character)
     if Character then
-        return ActiveStates[Character] ~= nil
+        return ActiveTweens[Character] ~= nil
     end
-    return next(ActiveStates) ~= nil
+    return next(ActiveTweens) ~= nil
 end
 
 local function ResolveCharacter(Character)
@@ -65,32 +110,36 @@ local function ResolveCharacter(Character)
         return Character
     end
     local LocalPlayer = Players.LocalPlayer
-    if LocalPlayer then
-        local Char = LocalPlayer.Character
-        if Char and Char.Parent then
-            return Char
-        end
+    if LocalPlayer and LocalPlayer.Character and LocalPlayer.Character.Parent then
+        return LocalPlayer.Character
     end
     return nil
 end
 
 function CharacterTweener.Tween(A, B, C, D)
-    -- Supports:
-    --   Tween(Character, Target, Speed, EasingStyle?)
-    --   Tween(Target, Speed, EasingStyle?)
-    local Character, Target, Speed, EasingStyle
+    -- Signatures:
+    --   Tween(Character, Target, Speed, Options?)
+    --   Tween(Target, Speed, Options?)
+    -- Options = {
+    --   KeepRotation?: boolean,   -- true = only move position, ignore CFrame rotation
+    --   EasingStyle?: string|fn,  -- "Linear" | "Quad" | "Cubic" | "Sine" | custom fn
+    --   OnComplete?: (boolean) -> (), -- called with true on finish, false on cancel
+    -- }
+
+    local Character, Target, Speed, Options
 
     if typeof(A) == "Instance" and A:IsA("Model") then
         Character = A
         Target = B
         Speed = C
-        EasingStyle = D
+        Options = D
     else
         Target = A
         Speed = B
-        EasingStyle = C
+        Options = C
     end
 
+    Options = Options or {}
     Character = ResolveCharacter(Character)
     if not Character then
         warn("[CharacterTweener] No character found")
@@ -104,88 +153,109 @@ function CharacterTweener.Tween(A, B, C, D)
         return nil
     end
 
-    local TargetCFrame
-    if typeof(Target) == "CFrame" then
-        TargetCFrame = Target
-    elseif typeof(Target) == "Vector3" then
-        local Current = RootPart.CFrame
-        TargetCFrame = CFrame.new(Target) * (Current - Current.Position)
-    else
-        warn("[CharacterTweener] Target must be CFrame or Vector3")
-        return nil
-    end
-
-    -- Kill any conflicting tween first
-    Cleanup(Character)
-
-    Speed = Speed or 50
+    Speed = tonumber(Speed) or 50
     if Speed <= 0 then
         warn("[CharacterTweener] Speed must be > 0")
         return nil
     end
 
-    -- Time from speed. Rotation is folded in so rotation-only tweens still look smooth.
-    local CurrentCFrame = RootPart.CFrame
-    local PositionDistance = (TargetCFrame.Position - CurrentCFrame.Position).Magnitude
-    local Angle = math.acos(math.clamp(CurrentCFrame.LookVector:Dot(TargetCFrame.LookVector), -1, 1))
-    local RotationDistance = Angle * 4 -- 1 radian ≈ 4 studs
-    local EffectiveDistance = math.max(PositionDistance, RotationDistance)
-    local Time = math.max(EffectiveDistance / Speed, 0.05)
+    local TargetPos, TargetRotCFrame
+    if typeof(Target) == "CFrame" then
+        TargetPos = Target.Position
+        TargetRotCFrame = Target - Target.Position -- rotation-only CFrame
+    elseif typeof(Target) == "Vector3" then
+        TargetPos = Target
+        TargetRotCFrame = nil
+    else
+        warn("[CharacterTweener] Target must be CFrame or Vector3")
+        return nil
+    end
+
+    -- Vector3 -> keep rotation. CFrame -> respect rotation unless overridden.
+    local KeepRotation = Options.KeepRotation
+    if KeepRotation == nil then
+        KeepRotation = (TargetRotCFrame == nil)
+    end
+
+    -- Cancel any existing tween on this character first
+    Cleanup(Character, false)
+
+    local StartCFrame = RootPart.CFrame
+    local StartPos = StartCFrame.Position
+    local StartRotCFrame = StartCFrame - StartPos
+
+    local FinalRotCFrame = KeepRotation and StartRotCFrame or (TargetRotCFrame or StartRotCFrame)
 
     local State = {
-        Tween = nil,
-        Connections = {},
         Humanoid = Humanoid,
         RootPart = RootPart,
+        OriginalAnchored = RootPart.Anchored,
         OriginalAutoRotate = Humanoid.AutoRotate,
         OriginalPlatformStand = Humanoid.PlatformStand,
+        Connections = {},
+        Connection = nil,
+        Callback = Options.OnComplete,
     }
-    ActiveStates[Character] = State
+    ActiveTweens[Character] = State
 
+    -- Freeze the character: anchored root = no physics at all
+    RootPart.Anchored = true
     Humanoid.AutoRotate = false
     Humanoid.PlatformStand = true
+    pcall(function()
+        Humanoid.EvaluateStateMachine = false
+    end)
 
-    local TweenInfo = TweenInfo.new(Time, EasingStyle or Enum.EasingStyle.Linear, Enum.EasingDirection.InOut)
-    local Tween = TweenService:Create(RootPart, TweenInfo, { CFrame = TargetCFrame })
-    State.Tween = Tween
+    -- Duration from speed (rotation folded in so turns don't snap)
+    local Distance = (TargetPos - StartPos).Magnitude
+    local Angle = math.acos(math.clamp(StartRotCFrame.LookVector:Dot(FinalRotCFrame.LookVector), -1, 1))
+    local RotationDistance = Angle * 4
+    local EffectiveDistance = math.max(Distance, RotationDistance)
+    local Duration = math.max(EffectiveDistance / Speed, 0.05)
+
+    local Easing = GetEasing(Options.EasingStyle)
+    local StartTime = os.clock()
 
     table.insert(
         State.Connections,
         Humanoid.Died:Connect(function()
-            Cleanup(Character)
+            Cleanup(Character, false)
         end)
     )
-
     table.insert(
         State.Connections,
         Character.AncestryChanged:Connect(function()
             if not Character:IsDescendantOf(game) then
-                Cleanup(Character)
+                Cleanup(Character, false)
             end
         end)
     )
-
     table.insert(
         State.Connections,
         RootPart.AncestryChanged:Connect(function()
             if not RootPart:IsDescendantOf(game) then
-                Cleanup(Character)
+                Cleanup(Character, false)
             end
         end)
     )
 
-    table.insert(
-        State.Connections,
-        Tween.Completed:Connect(function()
-            if ActiveStates[Character] == State then
-                Cleanup(Character)
-            end
-        end)
-    )
+    -- Heartbeat-driven interpolation = smooth, per-frame, no TweenService overhead
+    State.Connection = RunService.Heartbeat:Connect(function()
+        local Elapsed = os.clock() - StartTime
+        local Alpha = math.clamp(Elapsed / Duration, 0, 1)
+        local Eased = Easing(Alpha)
 
-    Tween:Play()
+        local Pos = StartPos:Lerp(TargetPos, Eased)
+        local Rot = KeepRotation and StartRotCFrame or StartRotCFrame:Lerp(FinalRotCFrame, Eased)
 
-    return Tween, Time
+        RootPart.CFrame = CFrame.new(Pos) * Rot
+
+        if Alpha >= 1 then
+            Cleanup(Character, true)
+        end
+    end)
+
+    return Duration
 end
 
 return CharacterTweener

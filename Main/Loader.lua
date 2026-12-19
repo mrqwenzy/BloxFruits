@@ -290,7 +290,7 @@ task.spawn(function()
                                     or ReplicatedStorage:FindFirstChild(MobName)
                                 local TargetPos = Mob.WorldPivot.Position + Vector3.new(0, 20, 0)
 
-                                Modules.CharacterTween.Tween(TargetPos)
+                                local MobHum = Modules.CharacterTween.Tween(TargetPos, 300)
                             end
                         end
                     end
