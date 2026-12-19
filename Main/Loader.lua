@@ -94,19 +94,11 @@ AutoFarmGroupBox:AddToggle("LevelAutofarm", {
 
     Callback = function(Value)
         if Value then
-            local Level = Players.LocalPlayer.Data.Level and Players.LocalPlayer.Data.Level.Value
-            if Players.LocalPlayer.Data.Level then
-                local QuestName, QuestKey = Modules.GetLevelQuest(Level)
-                if QuestName and QuestKey then
-                    local Event = game:GetService("ReplicatedStorage").Remotes.CommF_
-                    Event:InvokeServer("StartQuest", QuestName, QuestKey)
-                end
-            end
         end
     end,
 })
 
--- farm settings
+-- farm settings2
 AutoFarmSettingGroupBox:AddToggle("FastAttack", {
     Text = "Fast attack",
     Tooltip = "Minimum delay between clicks", -- Information shown when you hover over the toggle
@@ -261,7 +253,44 @@ task.spawn(function()
         end
     end
 end)
+task.spawn(function()
+    print("Task 2 started")
 
+    local RayParams = RaycastParams.new()
+    RayParams.FilterType = Enum.RaycastFilterType.Include
+    RayParams:AddToFilter(workspace:FindFirstChild("Map"))
+
+    while true do
+        if Library.Unloaded then
+            break
+        end
+
+        task.wait(0.5)
+
+        local Success, Error = xpcall(function()
+            if Toggles.LevelAutofarm.Value then
+                local Character = Players.LocalPlayer.Character
+                if Character then
+                    local Humr = Character:FindFirstChild("HumanoidRootPart")
+                    if Humr then
+                        local Level = Players.LocalPlayer.Data.Level and Players.LocalPlayer.Data.Level.Value
+                        if Players.LocalPlayer.Data.Level then
+                            local QuestName, QuestKey = Modules.GetLevelQuest(Level)
+                            if QuestName and QuestKey then
+                                local Event = game:GetService("ReplicatedStorage").Remotes.CommF_
+                                Event:InvokeServer("StartQuest", QuNGestName, QuestKey)
+                            end
+                        end
+                    end
+                end
+            end
+        end, debug.traceback)
+
+        if not Success then
+            warn("LOOP ERROR:", Error)
+        end
+    end
+end)
 --// End
 local MenuGroup = Tabs["UI Settings"]:AddLeftGroupbox("Menu")
 
