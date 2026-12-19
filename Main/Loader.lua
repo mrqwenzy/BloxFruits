@@ -278,7 +278,7 @@ task.spawn(function()
                             local QuestName, QuestKey = Modules.GetLevelQuest(Level)
                             if QuestName and QuestKey then
                                 local Event = game:GetService("ReplicatedStorage").Remotes.CommF_
-                                Event:InvokeServer("StartQuest", QuNGestName, QuestKey)
+                                Event:InvokeServer("StartQuest", QuestName, QuestKey)
                             end
                         end
                     end
