@@ -49,6 +49,7 @@ local ModulePaths = {
     Hitter = "Modules/Hitter.lua",
     CharacterTween = "Modules/CharacterTween.lua",
     GetClosestMobs = "Functions/GetClosestMobs.lua",
+    GetClosestLivingMob = "Functions/GetClosestLivingMob.lua",
     GetLevelQuest = "Functions/GetLevelQuest.lua",
     BringMobs = "Functions/BringMobs.lua",
 }
@@ -286,17 +287,12 @@ task.spawn(function()
                                 local Event = game:GetService("ReplicatedStorage").Remotes.CommF_
                                 Event:InvokeServer("StartQuest", QuestKey, StageNum)
 
-                                local Mob: Model = Enemies:FindFirstChild(MobName)
-                                    or ReplicatedStorage:FindFirstChild(MobName)
-                                local TargetPos = Mob.WorldPivot.Position + Vector3.new(0, 20, 0)
-
+                                local Mob = Modules.GetClosestLivingMob(MobName)
                                 if Mob then
-                                    local MobHumanoid = Mob:FindFirstChild("Humanoid")
-                                    if MobHumanoid.Health > 0 then
-                                        Modules.CharacterTween.Tween(TargetPos, 300)
-                                    else
-                                        Mob:Destroy()
-                                    end
+                                    local TargetPos = Mob:GetPivot().Position + Vector3.new(0, 20, 0)
+                                    Modules.CharacterTween.Tween(TargetPos, 300)
+                                else
+                                    -- no live mob of that name — do nothing (or fall back / retry / pick another quest)
                                 end
                             end
                         end
