@@ -341,11 +341,11 @@ task.spawn(function()
                                 local Mob = Modules.GetClosestLivingMob(MobName)
                                 if Mob then
                                     local TargetPos = Mob:GetPivot().Position + Vector3.new(0, 20, 0)
-                                    Modules.CharacterTween.Tween(TargetPos, 300)
+                                    Modules.CharacterTween.Tween(TargetPos, 200)
                                 else
                                     local _, MobSpawnPos = GetMobSpawn(MobName, Humr.Position)
                                     if MobSpawnPos then
-                                        Modules.CharacterTween.Tween(MobSpawnPos, 300)
+                                        Modules.CharacterTween.Tween(MobSpawnPos, 200)
                                     end
                                 end
                             end

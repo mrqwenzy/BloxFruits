@@ -1,10 +1,9 @@
 -- CharacterTweener
--- Constant-speed character tweening. NO anchoring, NO Humanoid state changes.
+-- Constant-speed character tweening via per-frame CFrame lerp (teleport).
+-- NO anchoring, NO Humanoid state changes.
 --  - CFrame or Vector3 target, Speed in studs/sec (always linear, exact)
---  - Each frame the root is placed at StartPos + Dir * Speed * elapsed
---    and its velocity is set to Dir * Speed (physics agrees with the motion,
---    so no gravity build-up, no fighting, animations/state stay natural)
---  - Velocity is zeroed at the end / on cancel -> no fling
+--  - Each frame the root is teleported to StartPos:Lerp(TargetPos, elapsed / duration)
+--  - Leftover velocity is zeroed so gravity can't build up; zeroed again at end -> no fling
 --  - One shared loop for all tweens; chaining and re-tweening is seamless
 
 local RunService = game:GetService("RunService")
@@ -88,21 +87,19 @@ local function Step()
 
         local Elapsed = Now - Motion.StartTime
 
-        -- Linear speed: traveled = Speed * time (clamped to the target)
-        local Traveled = math.min(Motion.Speed * Elapsed, Motion.Distance)
-        local Pos = Motion.StartPos + Motion.Direction * Traveled
-
+        -- Linear lerp: Alpha = elapsed / (Distance / Speed) -> constant studs/sec
         local Alpha = Motion.Duration > 0 and math.min(Elapsed / Motion.Duration, 1) or 1
+        local Pos = Motion.StartPos:Lerp(Motion.TargetPos, Alpha)
         local Rot = Motion.NeedsRotation and Motion.StartRot:Lerp(Motion.FinalRot, Alpha) or Motion.StartRot
 
+        -- Pure teleport each frame
         RootPart.CFrame = CFrame.new(Pos) * Rot
 
         if Alpha >= 1 then
-            RootPart.CFrame = CFrame.new(Motion.TargetPos) * Motion.FinalRot
             Finish(Character, true)
         else
-            -- Keep physics consistent with the motion (cancels gravity/humanoid drift)
-            RootPart.AssemblyLinearVelocity = Motion.Direction * Motion.Speed
+            -- Only kill leftover velocity (gravity) so nothing builds up between teleports
+            RootPart.AssemblyLinearVelocity = Vector3.zero
             RootPart.AssemblyAngularVelocity = Vector3.zero
         end
     end
