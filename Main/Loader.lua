@@ -258,6 +258,57 @@ task.spawn(function()
 end)
 
 local Enemies = workspace.Enemies
+
+local function GetBaseName(FullName: string): string
+    return FullName:match("^(.-)%s*%[Lv%.%s*%d+%]") or FullName
+end
+local function GetMobSpawn(MobName: string, FromPos: Vector3?): (Vector3?, Vector3?)
+    local Character = Players.LocalPlayer and Players.LocalPlayer.Character
+    local Origin = FromPos or (Character and Character:GetPivot().Position)
+    if not Origin then
+        return nil, nil
+    end
+
+    local WorldOrigin = workspace:FindFirstChild("_WorldOrigin")
+    local EnemySpawns = WorldOrigin and WorldOrigin:FindFirstChild("EnemySpawns")
+    if not EnemySpawns then
+        return nil, nil
+    end
+
+    local Positions = {}
+    local ClosestPos: Vector3? = nil
+    local ClosestDist = math.huge
+
+    for _, Entry in EnemySpawns:GetChildren() do
+        if GetBaseName(Entry.Name) == MobName then
+            local Pos
+            if Entry:IsA("BasePart") then
+                Pos = Entry.Position
+            elseif Entry:IsA("Model") then
+                Pos = Entry:GetPivot().Position
+            elseif Entry:IsA("Attachment") then
+                Pos = Entry.WorldPosition
+            end
+
+            if Pos then
+                table.insert(Positions, Pos)
+                local Dist = (Pos - Origin).Magnitude
+                if Dist < ClosestDist then
+                    ClosestDist = Dist
+                    ClosestPos = Pos
+                end
+            end
+        end
+    end
+
+    local RandomPos: Vector3? = nil
+    if #Positions > 0 then
+        RandomPos = Positions[math.random(1, #Positions)]
+    end
+
+    return ClosestPos, RandomPos
+end
+
 task.spawn(function()
     print("Task 2 started")
 
@@ -292,7 +343,10 @@ task.spawn(function()
                                     local TargetPos = Mob:GetPivot().Position + Vector3.new(0, 20, 0)
                                     Modules.CharacterTween.Tween(TargetPos, 300)
                                 else
-                                    -- no live mob of that name — do nothing (or fall back / retry / pick another quest)
+                                    local _, MobSpawnPos = GetMobSpawn(MobName, Humr.Position)
+                                    if MobSpawnPos then
+                                        Modules.CharacterTween.Tween(MobSpawnPos, 300)
+                                    end
                                 end
                             end
                         end

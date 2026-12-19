@@ -1,10 +1,10 @@
 -- CharacterTweener
--- Smooth character tweening module.
+-- Constant-speed character tweening module.
 --  - Accepts CFrame or Vector3 target
---  - Speed in studs/sec
+--  - Speed in studs/sec, GUARANTEED constant (position = Start + Dir * Speed * elapsed)
 --  - Auto-detects the local character
 --  - Anchors the root part + zeroes velocity -> no flinging, no spinning
---  - Heartbeat-driven interpolation -> smooth, no TweenService overhead
+--  - Heartbeat-driven, time-based (frame hitches don't change the speed)
 --  - Cleans up on death / removal / cancel / completion
 
 local RunService = game:GetService("RunService")
@@ -13,29 +13,6 @@ local Players = game:GetService("Players")
 local CharacterTweener = {}
 
 local ActiveTweens = {} -- [Model] = State
-
--- Easing helpers (alpha 0..1)
-local Easings = {
-    Linear = function(t)
-        return t
-    end,
-    Quad = function(t)
-        return t < 0.5 and 2 * t * t or 1 - (-2 * t + 2) ^ 2 / 2
-    end,
-    Cubic = function(t)
-        return t < 0.5 and 4 * t * t * t or 1 - (-2 * t + 2) ^ 3 / 2
-    end,
-    Sine = function(t)
-        return -(math.cos(math.pi * t) - 1) / 2
-    end,
-}
-
-local function GetEasing(Style)
-    if type(Style) == "function" then
-        return Style
-    end
-    return Easings[Style or "Quad"] or Easings.Quad
-end
 
 local function Disconnect(State)
     if State.Connection then
@@ -56,12 +33,12 @@ local function Restore(State)
         pcall(function()
             Humanoid.AutoRotate = State.OriginalAutoRotate
             Humanoid.PlatformStand = State.OriginalPlatformStand
+            Humanoid.EvaluateStateMachine = State.OriginalEvaluateStateMachine
         end)
     end
 
     if RootPart and RootPart.Parent then
         pcall(function()
-            -- Kill any residual velocity so we don't fling on unanchor
             RootPart.AssemblyLinearVelocity = Vector3.zero
             RootPart.AssemblyAngularVelocity = Vector3.zero
             RootPart.Anchored = State.OriginalAnchored
@@ -121,10 +98,11 @@ function CharacterTweener.Tween(A, B, C, D)
     --   Tween(Character, Target, Speed, Options?)
     --   Tween(Target, Speed, Options?)
     -- Options = {
-    --   KeepRotation?: boolean,   -- true = only move position, ignore CFrame rotation
-    --   EasingStyle?: string|fn,  -- "Linear" | "Quad" | "Cubic" | "Sine" | custom fn
+    --   KeepRotation?: boolean,       -- true = only move position, ignore CFrame rotation
     --   OnComplete?: (boolean) -> (), -- called with true on finish, false on cancel
     -- }
+    -- Movement is always constant speed (no easing), so Speed is exact.
+    -- Returns the duration in seconds (Distance / Speed).
 
     local Character, Target, Speed, Options
 
@@ -162,7 +140,7 @@ function CharacterTweener.Tween(A, B, C, D)
     local TargetPos, TargetRotCFrame
     if typeof(Target) == "CFrame" then
         TargetPos = Target.Position
-        TargetRotCFrame = Target - Target.Position -- rotation-only CFrame
+        TargetRotCFrame = Target - Target.Position
     elseif typeof(Target) == "Vector3" then
         TargetPos = Target
         TargetRotCFrame = nil
@@ -171,7 +149,6 @@ function CharacterTweener.Tween(A, B, C, D)
         return nil
     end
 
-    -- Vector3 -> keep rotation. CFrame -> respect rotation unless overridden.
     local KeepRotation = Options.KeepRotation
     if KeepRotation == nil then
         KeepRotation = (TargetRotCFrame == nil)
@@ -183,7 +160,6 @@ function CharacterTweener.Tween(A, B, C, D)
     local StartCFrame = RootPart.CFrame
     local StartPos = StartCFrame.Position
     local StartRotCFrame = StartCFrame - StartPos
-
     local FinalRotCFrame = KeepRotation and StartRotCFrame or (TargetRotCFrame or StartRotCFrame)
 
     local State = {
@@ -192,6 +168,7 @@ function CharacterTweener.Tween(A, B, C, D)
         OriginalAnchored = RootPart.Anchored,
         OriginalAutoRotate = Humanoid.AutoRotate,
         OriginalPlatformStand = Humanoid.PlatformStand,
+        OriginalEvaluateStateMachine = Humanoid.EvaluateStateMachine,
         Connections = {},
         Connection = nil,
         Callback = Options.OnComplete,
@@ -200,21 +177,30 @@ function CharacterTweener.Tween(A, B, C, D)
 
     -- Freeze the character: anchored root = no physics at all
     RootPart.Anchored = true
+    RootPart.AssemblyLinearVelocity = Vector3.zero
+    RootPart.AssemblyAngularVelocity = Vector3.zero
     Humanoid.AutoRotate = false
     Humanoid.PlatformStand = true
     pcall(function()
         Humanoid.EvaluateStateMachine = false
     end)
 
-    -- Duration from speed (rotation folded in so turns don't snap)
-    local Distance = (TargetPos - StartPos).Magnitude
-    local Angle = math.acos(math.clamp(StartRotCFrame.LookVector:Dot(FinalRotCFrame.LookVector), -1, 1))
-    local RotationDistance = Angle * 4
-    local EffectiveDistance = math.max(Distance, RotationDistance)
-    local Duration = math.max(EffectiveDistance / Speed, 0.05)
+    -- Duration is derived ONLY from distance and speed, so speed is exact.
+    -- Rotation just follows the same progress. If there's no movement at all
+    -- (pure rotation), fall back to a rotation-based duration.
+    local Offset = TargetPos - StartPos
+    local Distance = Offset.Magnitude
+    local Direction = Distance > 1e-6 and Offset / Distance or Vector3.zero
 
-    local Easing = GetEasing(Options.EasingStyle)
-    local StartTime = os.clock()
+    local Duration
+    if Distance > 1e-6 then
+        Duration = Distance / Speed
+    else
+        local Angle = math.acos(math.clamp(StartRotCFrame.LookVector:Dot(FinalRotCFrame.LookVector), -1, 1))
+        Duration = (Angle * 4) / Speed
+    end
+
+    local NeedsRotation = not KeepRotation
 
     table.insert(
         State.Connections,
@@ -239,18 +225,30 @@ function CharacterTweener.Tween(A, B, C, D)
         end)
     )
 
-    -- Heartbeat-driven interpolation = smooth, per-frame, no TweenService overhead
+    -- Nothing to do: finish immediately
+    if Duration <= 0 then
+        RootPart.CFrame = CFrame.new(TargetPos) * FinalRotCFrame
+        Cleanup(Character, true)
+        return 0
+    end
+
+    local StartTime = os.clock()
+
     State.Connection = RunService.Heartbeat:Connect(function()
         local Elapsed = os.clock() - StartTime
-        local Alpha = math.clamp(Elapsed / Duration, 0, 1)
-        local Eased = Easing(Alpha)
 
-        local Pos = StartPos:Lerp(TargetPos, Eased)
-        local Rot = KeepRotation and StartRotCFrame or StartRotCFrame:Lerp(FinalRotCFrame, Eased)
+        -- Constant speed: traveled distance = Speed * time, clamped to the target
+        local Traveled = math.min(Speed * Elapsed, Distance)
+        local Pos = StartPos + Direction * Traveled
+
+        local Alpha = math.clamp(Elapsed / Duration, 0, 1)
+        local Rot = NeedsRotation and StartRotCFrame:Lerp(FinalRotCFrame, Alpha) or StartRotCFrame
 
         RootPart.CFrame = CFrame.new(Pos) * Rot
 
         if Alpha >= 1 then
+            -- Land exactly on the target
+            RootPart.CFrame = CFrame.new(TargetPos) * FinalRotCFrame
             Cleanup(Character, true)
         end
     end)
