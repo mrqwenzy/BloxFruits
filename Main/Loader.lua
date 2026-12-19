@@ -290,7 +290,14 @@ task.spawn(function()
                                     or ReplicatedStorage:FindFirstChild(MobName)
                                 local TargetPos = Mob.WorldPivot.Position + Vector3.new(0, 20, 0)
 
-                                local MobHum = Modules.CharacterTween.Tween(TargetPos, 300)
+                                if Mob then
+                                    local MobHumanoid = Mob:FindFirstChild("Humanoid")
+                                    if MobHumanoid.Health > 0 then
+                                        Modules.CharacterTween.Tween(TargetPos, 300)
+                                    else
+                                        Mob:Destroy()
+                                    end
+                                end
                             end
                         end
                     end
