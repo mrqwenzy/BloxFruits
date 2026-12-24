@@ -208,46 +208,13 @@ task.spawn(function()
 
         local Success, Error = xpcall(function()
             if Toggles.FastAttack.Value then
-                print("Fast attack on")
-
                 local Mobs = Modules.GetClosestMobs({
                     Multi = Toggles.MultiAttack.Value,
                     Distance = 100,
                 })
 
-                print("Mobs:", Mobs)
-                if Toggles.BringMobs.Value then
-                    local Character = Players.LocalPlayer.Character
-                    if Character then
-                        local Humr = Character:FindFirstChild("HumanoidRootPart")
-                        if Humr then
-                            local OnGround = workspace:Raycast(Humr.Position, Vector3.new(0, -20, 0), RayParams)
-
-                            if not OnGround then
-                                BringPart.CFrame = Humr.CFrame * CFrame.new(0, -20, 0)
-                            else
-                                local Velocity = Humr.Velocity :: Vector3
-                                Velocity = Vector3.new(
-                                    math.max(math.min(Velocity.X, 10), -10),
-                                    0,
-                                    math.max(math.min(Velocity.Z, 10), -10)
-                                )
-                                BringPart.CFrame = Humr.CFrame * CFrame.new(0, -1, -20)
-                                BringPart.Position = BringPart.Position + Velocity
-                            end
-
-                            local BringMobs = Modules.GetClosestMobs({
-                                Multi = Toggles.MultiAttack.Value,
-                                Distance = Options.BringRange.Value,
-                            })
-                            Modules.BringMobs(BringPart, BringMobs, Options.BringRange.Value)
-                        end
-                    end
-                end
-
                 Modules.Hitter.SendHit(Mobs)
             else
-                print("Fast attack off")
             end
         end, debug.traceback)
 
@@ -260,7 +227,8 @@ end)
 local Enemies = workspace.Enemies
 
 local function GetBaseName(FullName: string): string
-    return FullName:match("^(.-)%s*%[Lv%.%s*%d+%]") or FullName
+    local result = FullName:match("^(.-)%s*%[Lv%.%s*%d+%]") or FullName
+    return result
 end
 local function GetMobSpawn(MobName: string, FromPos: Vector3?): (Vector3?, Vector3?)
     local Character = Players.LocalPlayer and Players.LocalPlayer.Character
@@ -278,9 +246,10 @@ local function GetMobSpawn(MobName: string, FromPos: Vector3?): (Vector3?, Vecto
     local Positions = {}
     local ClosestPos: Vector3? = nil
     local ClosestDist = math.huge
+    print(MobName)
 
     for _, Entry in EnemySpawns:GetChildren() do
-        if GetBaseName(Entry.Name) == MobName then
+        if string.find(Entry.Name:lower(), MobName:lower()) then
             local Pos
             if Entry:IsA("BasePart") then
                 Pos = Entry.Position
@@ -291,6 +260,7 @@ local function GetMobSpawn(MobName: string, FromPos: Vector3?): (Vector3?, Vecto
             end
 
             if Pos then
+                warn("faken found shit 123 pos")
                 table.insert(Positions, Pos)
                 local Dist = (Pos - Origin).Magnitude
                 if Dist < ClosestDist then
@@ -309,6 +279,7 @@ local function GetMobSpawn(MobName: string, FromPos: Vector3?): (Vector3?, Vecto
     return ClosestPos, RandomPos
 end
 
+local LastQuest = 0
 task.spawn(function()
     print("Task 2 started")
 
@@ -316,12 +287,12 @@ task.spawn(function()
     RayParams.FilterType = Enum.RaycastFilterType.Include
     RayParams:AddToFilter(workspace:FindFirstChild("Map"))
 
-    while true do
-        if Library.Unloaded then
-            break
-        end
+    local Connection
 
-        task.wait(1)
+    Connection = RunService.RenderStepped:Connect(function()
+        if Library.Unloaded then
+            Connection:Disconnect()
+        end
 
         local Success, Error = xpcall(function()
             if Toggles.LevelAutofarm.Value then
@@ -335,17 +306,53 @@ task.spawn(function()
 
                             if QuestKey and StageNum then
                                 print(MobName, Count)
-                                local Event = game:GetService("ReplicatedStorage").Remotes.CommF_
-                                Event:InvokeServer("StartQuest", QuestKey, StageNum)
-
+                                if tick() - LastQuest > 1 then
+                                    local Event = game:GetService("ReplicatedStorage").Remotes.CommF_
+                                    Event:InvokeServer("StartQuest", QuestKey, StageNum)
+                                    LastQuest = tick()
+                                end
                                 local Mob = Modules.GetClosestLivingMob(MobName)
                                 if Mob then
                                     local TargetPos = Mob:GetPivot().Position + Vector3.new(0, 20, 0)
                                     Modules.CharacterTween.Tween(TargetPos, 200)
+
+                                    if Toggles.BringMobs.Value then
+                                        local RaycastOrigin = Mob:GetPivot().Position
+                                        local Params = RaycastParams.new()
+                                        Params.FilterType = Enum.RaycastFilterType.Include
+                                        Params:AddToFilter(workspace:FindFirstChild("Map"))
+                                        local GroundRay =
+                                            workspace:Raycast(RaycastOrigin, Vector3.new(0, -50, 0), Params)
+
+                                        if GroundRay then
+                                            BringPart.Position = GroundRay.Position
+                                        else
+                                            BringPart.Position = RaycastOrigin
+                                        end
+
+                                        local BringMobs = Modules.GetClosestMobs({
+                                            Multi = Toggles.MultiAttack.Value,
+                                            Distance = Options.BringRange.Value,
+                                        })
+                                        local CleanedMobList = {}
+                                        for _i, VMob in BringMobs do
+                                            if VMob.Model and VMob.Model.Name == Mob.Name then
+                                                table.insert(CleanedMobList, VMob)
+                                            end
+                                        end
+
+                                        Modules.BringMobs(BringPart, CleanedMobList, Options.BringRange.Value)
+                                    end
                                 else
-                                    local _, MobSpawnPos = GetMobSpawn(MobName, Humr.Position)
-                                    if MobSpawnPos then
-                                        Modules.CharacterTween.Tween(MobSpawnPos, 200)
+                                    local MobSpawnPos1, MobSpawnPos2 = GetMobSpawn(MobName, Humr.Position)
+                                    if MobSpawnPos2 then
+                                        Modules.CharacterTween.Tween(MobSpawnPos2, 200)
+                                        print("found shit")
+                                    elseif MobSpawnPos1 then
+                                        print("backup pos")
+                                        Modules.CharacterTween.Tween(MobSpawnPos1, 200)
+                                    else
+                                        warn("no mobs spawn shi")
                                     end
                                 end
                             end
@@ -358,7 +365,7 @@ task.spawn(function()
         if not Success then
             warn("LOOP ERROR:", Error)
         end
-    end
+    end)
 end)
 --// End
 local MenuGroup = Tabs["UI Settings"]:AddLeftGroupbox("Menu")

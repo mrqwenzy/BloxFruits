@@ -1,10 +1,8 @@
 -- CharacterTweener
--- Constant-speed character tweening via per-frame CFrame lerp (teleport).
--- NO anchoring, NO Humanoid state changes.
---  - CFrame or Vector3 target, Speed in studs/sec (always linear, exact)
---  - Each frame the root is teleported to StartPos:Lerp(TargetPos, elapsed / duration)
---  - Leftover velocity is zeroed so gravity can't build up; zeroed again at end -> no fling
---  - One shared loop for all tweens; chaining and re-tweening is seamless
+-- Constant-speed character tweening.
+-- Position is written in PostSimulation (after physics) so the engine can't
+-- nudge the root off the path. PlatformStand suppresses Humanoid movement
+-- forces during the tween and is restored afterward.
 
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
@@ -13,6 +11,7 @@ local CharacterTweener = {}
 
 local Active = {} -- [Model] = Session
 local Loop = nil
+local Pending = {} -- finished this frame: { {Character, Completed}, ... }
 
 local function StopLoopIfIdle()
     if Loop and next(Active) == nil then
@@ -31,6 +30,11 @@ local function Release(Character, Session)
         Conn:Disconnect()
     end
     table.clear(Session.Connections)
+
+    local Humanoid = Session.Humanoid
+    if Humanoid and Humanoid.Parent then
+        Humanoid.PlatformStand = Session.WasPlatformStand
+    end
 
     local RootPart = Session.RootPart
     if RootPart and RootPart.Parent then
@@ -65,49 +69,45 @@ local function Finish(Character, Completed)
 end
 
 local function Step()
-    local Snapshot = {}
-    for Character in pairs(Active) do
-        table.insert(Snapshot, Character)
-    end
-
     local Now = os.clock()
 
-    for _, Character in Snapshot do
-        local Session = Active[Character]
-        local Motion = Session and Session.Motion
+    -- Pass 1: write positions. No table allocation, no structural changes to Active.
+    for Character, Session in Active do
+        local Motion = Session.Motion
         if not Motion then
             continue
         end
 
         local RootPart = Session.RootPart
         if not RootPart.Parent or not Character.Parent then
-            Finish(Character, false)
+            table.insert(Pending, { Character, false })
             continue
         end
 
-        local Elapsed = Now - Motion.StartTime
-
-        -- Linear lerp: Alpha = elapsed / (Distance / Speed) -> constant studs/sec
-        local Alpha = Motion.Duration > 0 and math.min(Elapsed / Motion.Duration, 1) or 1
+        local Alpha = Motion.Duration > 0 and math.min((Now - Motion.StartTime) / Motion.Duration, 1) or 1
         local Pos = Motion.StartPos:Lerp(Motion.TargetPos, Alpha)
         local Rot = Motion.NeedsRotation and Motion.StartRot:Lerp(Motion.FinalRot, Alpha) or Motion.StartRot
 
-        -- Pure teleport each frame
         RootPart.CFrame = CFrame.new(Pos) * Rot
+        RootPart.AssemblyLinearVelocity = Vector3.zero
+        RootPart.AssemblyAngularVelocity = Vector3.zero
 
         if Alpha >= 1 then
-            Finish(Character, true)
-        else
-            -- Only kill leftover velocity (gravity) so nothing builds up between teleports
-            RootPart.AssemblyLinearVelocity = Vector3.zero
-            RootPart.AssemblyAngularVelocity = Vector3.zero
+            table.insert(Pending, { Character, true })
         end
+    end
+
+    -- Pass 2: resolve finished/interrupted motions outside the iteration.
+    for i = 1, #Pending do
+        local Entry = Pending[i]
+        Finish(Entry[1], Entry[2])
+        Pending[i] = nil
     end
 end
 
 local function EnsureLoop()
     if not Loop then
-        Loop = RunService.PreSimulation:Connect(Step)
+        Loop = RunService.PostSimulation:Connect(Step)
     end
 end
 
@@ -212,10 +212,15 @@ function CharacterTweener.Tween(A, B, C, D)
     else
         Session = {
             RootPart = RootPart,
+            Humanoid = Humanoid,
+            WasPlatformStand = Humanoid.PlatformStand,
             Connections = {},
             Motion = nil,
         }
         Active[Character] = Session
+
+        -- Stop the Humanoid from applying its own movement forces during the tween
+        Humanoid.PlatformStand = true
 
         table.insert(
             Session.Connections,
@@ -240,7 +245,6 @@ function CharacterTweener.Tween(A, B, C, D)
 
     local Offset = TargetPos - StartPos
     local Distance = Offset.Magnitude
-    local Direction = Distance > 1e-6 and Offset / Distance or Vector3.zero
 
     local Duration
     if Distance > 1e-6 then
@@ -253,9 +257,6 @@ function CharacterTweener.Tween(A, B, C, D)
     Session.Motion = {
         StartPos = StartPos,
         TargetPos = TargetPos,
-        Direction = Direction,
-        Distance = Distance,
-        Speed = Speed,
         StartRot = StartRot,
         FinalRot = FinalRot,
         NeedsRotation = not KeepRotation,
