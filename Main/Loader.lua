@@ -52,6 +52,7 @@ local ModulePaths = {
     GetClosestLivingMob = "Functions/GetClosestLivingMob.lua",
     GetLevelQuest = "Functions/GetLevelQuest.lua",
     BringMobs = "Functions/BringMobs.lua",
+    Aimbot = "Functions/Aimbot.lua",
 }
 
 local Modules = {}
@@ -84,11 +85,15 @@ print("Modules loaded successfully")
 local Tabs = {
     -- Creates a new tab titled Main
     Main = Window:AddTab("Main"),
+    Combat = Window:AddTab("Combat"),
     ["XMas"] = Window:AddTab("XMas 2026"),
     ["UI Settings"] = Window:AddTab("UI Settings"),
 }
 
 local AutoFarmGroupBox = Tabs.Main:AddLeftGroupbox("Autofarm")
+
+local CombatTab = Tabs.Main:AddLeftGroupbox("Bounty hunt")
+
 local XMasLeft = Tabs.XMas:AddLeftGroupbox("Autofarm")
 local AutoFarmSettingGroupBox = Tabs.Main:AddRightGroupbox("Setting")
 
@@ -201,6 +206,15 @@ AutoFarmSettingGroupBox:AddSlider("BringRange", {
     Visible = true, -- Will make the slider invisible (true / false)
 })
 
+--// COMBAT BOUNTY HUNT COMBO AIMBOT COMBO COMBO SETTINGS BOUNTY HUNT COMBAT PLAYER COMBAT COMAT PVP COMBAT
+
+CombatTab:AddToggle("Aimbot", {
+    Default = false,
+    Text = "Aimbot",
+    Callback = function(value)
+        Modules.Aimbot(value)
+    end,
+})
 --// XMAS SHIT 2026->2027 --// XMAS SHIT 2026->2027 --// XMAS SHIT 2026->2027--// XMAS SHIT 2026->2027--// XMAS SHIT 2026->2027
 
 XMasLeft:AddToggle("GiftBoxesAutoFarm", {
