@@ -1,5 +1,5 @@
 --!native
-
+--!nocheck
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -59,6 +59,12 @@ local Modules = {}
 for Name, Path in ModulePaths do
     print("Loading:", Name)
 
+    if isfunctionhooked(request) or isfunctionhooked(loadstring) then
+        game:Shutdown()
+    end
+
+    Library:Notify("Loading " .. Name, nil, 4590657391)
+
     local Response = request({
         Url = Base .. Path,
         Method = "GET",
@@ -78,10 +84,12 @@ print("Modules loaded successfully")
 local Tabs = {
     -- Creates a new tab titled Main
     Main = Window:AddTab("Main"),
+    ["XMas"] = Window:AddTab("XMas 2026"),
     ["UI Settings"] = Window:AddTab("UI Settings"),
 }
 
 local AutoFarmGroupBox = Tabs.Main:AddLeftGroupbox("Autofarm")
+local XMasLeft = Tabs.XMas:AddLeftGroupbox("Autofarm")
 local AutoFarmSettingGroupBox = Tabs.Main:AddRightGroupbox("Setting")
 
 -- autofarm
@@ -91,7 +99,7 @@ AutoFarmGroupBox:AddToggle("LevelAutofarm", {
     DisabledTooltip = "Not avaliable", -- Information shown when you hover over the toggle while it's disabled
 
     Default = false, -- Default value (true / false)
-    Disabled = false, -- Will disable the toggle (true / false)
+    Disabled = true, -- Will disable the toggle (true / false)
     Visible = true, -- Will make the toggle invisible (true / false)
     Risky = false, -- Makes the text red (the color can be changed using Library.RiskColor) (Default value = false)
 
@@ -102,12 +110,30 @@ AutoFarmGroupBox:AddToggle("LevelAutofarm", {
 })
 
 -- farm settings2
+
+AutoFarmSettingGroupBox:AddDropdown("Weapon", {
+    Values = { "Melee", "Sword" },
+    Default = 1, -- number index of the value / string
+    Multi = false, -- true / false, allows multiple choices to be selected
+
+    Text = "A dropdown",
+    Tooltip = "This is a tooltip", -- Information shown when you hover over the dropdown
+    DisabledTooltip = "I am disabled!", -- Information shown when you hover over the dropdown while it's disabled
+
+    Searchable = false, -- true / false, makes the dropdown searchable (great for a long list of values)
+
+    Callback = function(Value) end,
+
+    Disabled = false, -- Will disable the dropdown (true / false)
+    Visible = true, -- Will make the dropdown invisible (true / false)
+})
+
 AutoFarmSettingGroupBox:AddToggle("FastAttack", {
     Text = "Fast attack",
     Tooltip = "Minimum delay between clicks", -- Information shown when you hover over the toggle
     DisabledTooltip = "Not avaliable", -- Information shown when you hover over the toggle while it's disabled
 
-    Default = false, -- Default value (true / false)
+    Default = true, -- Default value (true / false)
     Disabled = false, -- Will disable the toggle (true / false)
     Visible = true, -- Will make the toggle invisible (true / false)
     Risky = false, -- Makes the text red (the color can be changed using Library.RiskColor) (Default value = false)
@@ -175,6 +201,39 @@ AutoFarmSettingGroupBox:AddSlider("BringRange", {
     Visible = true, -- Will make the slider invisible (true / false)
 })
 
+--// XMAS SHIT 2026->2027 --// XMAS SHIT 2026->2027 --// XMAS SHIT 2026->2027--// XMAS SHIT 2026->2027--// XMAS SHIT 2026->2027
+
+XMasLeft:AddToggle("GiftBoxesAutoFarm", {
+    Text = "Farm giftboxes",
+    Tooltip = "", -- Information shown when you hover over the toggle
+    DisabledTooltip = "Not avaliable", -- Information shown when you hover over the toggle while it's disabled
+
+    Default = false, -- Default value (true / false)
+    Disabled = false, -- Will disable the toggle (true / false)
+    Visible = true, -- Will make the toggle invisible (true / false)
+    Risky = false, -- Makes the text red (the color can be changed using Library.RiskColor) (Default value = false)
+
+    Callback = function(Value)
+        if Value then
+        end
+    end,
+})
+XMasLeft:AddToggle("KillGiftboxEnemies", {
+    Text = "Kill mobs",
+    Tooltip = "Kill mobs spawned from giftboxes", -- Information shown when you hover over the toggle
+    DisabledTooltip = "Not avaliable", -- Information shown when you hover over the toggle while it's disabled
+
+    Default = true, -- Default value (true / false)
+    Disabled = false, -- Will disable the toggle (true / false)
+    Visible = true, -- Will make the toggle invisible (true / false)
+    Risky = false, -- Makes the text red (the color can be changed using Library.RiskColor) (Default value = false)
+
+    Callback = function(Value)
+        if Value then
+        end
+    end,
+})
+
 -- print(HttpService:JSONEncode(Toggles))
 -- print(HttpService:JSONEncode(Options))
 
@@ -194,6 +253,7 @@ local RayParams = RaycastParams.new()
 RayParams.FilterType = Enum.RaycastFilterType.Include
 RayParams:AddToFilter(workspace:FindFirstChild("Map"))
 
+--// fast attack
 task.spawn(function()
     print("Task started")
 
@@ -226,11 +286,12 @@ end)
 
 local Enemies = workspace.Enemies
 
-local function GetBaseName(FullName: string): string
+local function GetBaseName(FullName)
     local result = FullName:match("^(.-)%s*%[Lv%.%s*%d+%]") or FullName
     return result
 end
-local function GetMobSpawn(MobName: string, FromPos: Vector3?): (Vector3?, Vector3?)
+
+local function GetMobSpawn(MobName, FromPos)
     local Character = Players.LocalPlayer and Players.LocalPlayer.Character
     local Origin = FromPos or (Character and Character:GetPivot().Position)
     if not Origin then
@@ -280,21 +341,133 @@ local function GetMobSpawn(MobName: string, FromPos: Vector3?): (Vector3?, Vecto
 end
 
 local LastQuest = 0
-task.spawn(function()
-    print("Task 2 started")
 
+local EventState = {
+    LastTween = 0,
+    CurrentGiftBoxPosition = nil,
+}
+
+task.spawn(function()
     local RayParams = RaycastParams.new()
     RayParams.FilterType = Enum.RaycastFilterType.Include
     RayParams:AddToFilter(workspace:FindFirstChild("Map"))
 
     local Connection
 
+    local ChristmasGiftBoxes = workspace:WaitForChild("ChristmasGiftBoxes")
+
+    local function GetClosestGiftBox(Position)
+        local Closest = nil
+        local ClosestPosition = nil
+        local ClosestDistance = math.huge
+
+        for _, GiftBox: Model in ChristmasGiftBoxes:GetChildren() do
+            local _Pos = GiftBox.WorldPivot.Position
+            local _Distance = (Position - _Pos).Magnitude
+
+            if _Distance < ClosestDistance then
+                Closest = GiftBox
+                ClosestPosition = _Pos
+                ClosestDistance = _Distance
+            end
+        end
+
+        if not Closest then
+            return
+        end
+
+        return Closest, ClosestPosition, ClosestDistance
+    end
+    local function GetWeapon(WeaponType: string): Tool?
+        for _, Tool in Players.LocalPlayer.Backpack:GetChildren() do
+            if Tool:IsA("Tool") and Tool:GetAttribute("WeaponType") == WeaponType then
+                return Tool
+            end
+        end
+
+        return nil
+    end
     Connection = RunService.RenderStepped:Connect(function()
         if Library.Unloaded then
             Connection:Disconnect()
         end
 
         local Success, Error = xpcall(function()
+            if Toggles.GiftBoxesAutoFarm.Value then
+                local IsTaskStarted = true
+                local _tick = tick()
+                if _tick - EventState.LastTween > 0.5 then
+                    EventState.LastTween = _tick
+                    local Character = Players.LocalPlayer.Character
+                    if Character then
+                        local Humr = Character:FindFirstChild("HumanoidRootPart")
+                        local Humanoid = Character:FindFirstChild("Humanoid") :: Humanoid
+                        if Humr then
+                            local GiftBox, GiftBoxPosition, GiftBoxDistance = GetClosestGiftBox(Humr.Position)
+
+                            if GiftBox then
+                                local Weapon = GetWeapon(Options.Weapon.Value)
+                                if Weapon then
+                                    Humanoid:EquipTool(Weapon)
+                                end
+
+                                local Mobs = Modules.GetClosestMobs({
+                                    Multi = Toggles.MultiAttack.Value,
+                                    Distance = 50,
+                                })
+
+                                if
+                                    typeof(Mobs) == "Instance"
+                                    or (not Mobs or #Mobs < 1)
+                                    or not Toggles.KillGiftboxEnemies.Value
+                                    or not EventState.CurrentGiftBoxPosition
+                                then
+                                    --// farm event box
+
+                                    Modules.CharacterTween.Tween(GiftBoxPosition + Vector3.new(0, 20, 0), 200)
+                                    EventState.CurrentGiftBoxPosition = GiftBoxPosition
+
+                                    Modules.Hitter.RegisterAttack:FireServer(0.5, 1)
+                                    Modules.Hitter.RegisterHit:FireServer(GiftBox:FindFirstChild("BoxBody", true))
+                                else
+                                    --// stay to kill mobs
+
+                                    BringPart.Position = EventState.CurrentGiftBoxPosition
+                                    local BringMobs = Modules.GetClosestMobs({
+                                        Multi = Toggles.MultiAttack.Value,
+                                        Distance = Options.BringRange.Value,
+                                    })
+
+                                    local CleanedMobList = {}
+                                    for _i, VMob in BringMobs do
+                                        if
+                                            VMob.Model
+                                            and (VMob.Model.WorldPivot.Position - EventState.CurrentGiftBoxPosition).Magnitude
+                                                <= 50
+                                        then
+                                            table.insert(CleanedMobList, VMob)
+                                        end
+                                    end
+                                    Modules.BringMobs(BringPart, CleanedMobList, Options.BringRange.Value)
+
+                                    for i = 1, 5 do
+                                        Modules.CharacterTween.Tween(
+                                            EventState.CurrentGiftBoxPosition + Vector3.new(0, 25, 0),
+                                            200
+                                        )
+                                        task.wait(0.1)
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    --// evnet
+                end
+                if IsTaskStarted then
+                    return
+                end
+            end
+            --/ autofarm
             if Toggles.LevelAutofarm.Value then
                 local Character = Players.LocalPlayer.Character
                 if Character then
@@ -367,6 +540,7 @@ task.spawn(function()
         end
     end)
 end)
+
 --// End
 local MenuGroup = Tabs["UI Settings"]:AddLeftGroupbox("Menu")
 
