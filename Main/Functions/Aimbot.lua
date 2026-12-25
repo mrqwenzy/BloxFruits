@@ -1,21 +1,49 @@
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
 local LP = Players.LocalPlayer
 local mouse = LP:GetMouse()
 
 local MAX_DIST = 1000
+local UPDATE_HZ = 60
 
-getgenv().MouseRedirect = getgenv().MouseRedirect or {
-    active = false,
-    origIndex = nil,
-    hookFn = nil,
-}
+getgenv().MouseRedirect = getgenv().MouseRedirect
+    or {
+        active = false,
+        mouseOrigIndex = nil,
+        camOrigIndex = nil,
+        camRef = nil,
+        mouseHookFn = nil,
+        camHookFn = nil,
+        heartbeat = nil,
+        cache = { player = nil, root = nil, valid = false },
+    }
 
 local state = getgenv().MouseRedirect
 
-local function closest()
-    local myChar = LP.Character
-    local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+local function getCamera()
+    return workspace.CurrentCamera
+end
+
+local function getMyRoot()
+    local c = LP.Character
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
+
+local function isAlive(character)
+    if not character then
+        return false
+    end
+    local hum = character:FindFirstChildOfClass("Humanoid")
+    return hum ~= nil and hum.Health > 0
+end
+
+local function refreshCache()
+    local myRoot = getMyRoot()
     if not myRoot then
+        state.cache.player = nil
+        state.cache.root = nil
+        state.cache.valid = false
         return
     end
 
@@ -23,7 +51,7 @@ local function closest()
     local bestPlayer, bestRoot, bestDist = nil, nil, MAX_DIST
 
     for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LP and p.Character then
+        if p ~= LP and isAlive(p.Character) then
             local r = p.Character:FindFirstChild("HumanoidRootPart")
             if r then
                 local d = (r.Position - myPos).Magnitude
@@ -34,54 +62,129 @@ local function closest()
         end
     end
 
-    return bestPlayer, bestRoot
+    state.cache.player = bestPlayer
+    state.cache.root = bestRoot
+    state.cache.valid = bestRoot ~= nil
+end
+
+local function getTarget()
+    if state.cache.valid and state.cache.root and state.cache.root.Parent then
+        return state.cache.player, state.cache.root
+    end
+    refreshCache()
+    if state.cache.valid then
+        return state.cache.player, state.cache.root
+    end
+    return nil, nil
 end
 
 local function onMouseIndex(self, key)
-    if self == mouse and state.active and not checkcaller() then
-        local player, root = closest()
-        if root then
-            if key == "Hit" then
-                return CFrame.new(mouse.Origin.Position, root.Position)
-            elseif key == "Target" then
-                return player.Character
-            elseif key == "UnitRay" then
-                local origin = mouse.Origin.Position
-                return Ray.new(origin, (root.Position - origin).Unit)
-            elseif key == "X" or key == "Y" then
-                local cam = workspace.CurrentCamera
-                local screenPos, onScreen = cam:WorldToViewportPoint(root.Position)
-                if onScreen then
-                    if key == "X" then
-                        return math.floor(screenPos.X)
-                    else
-                        return math.floor(screenPos.Y)
-                    end
-                end
+    if self ~= mouse or not state.active or checkcaller() then
+        return state.mouseOrigIndex(self, key)
+    end
+
+    local player, root = getTarget()
+    if not root then
+        return state.mouseOrigIndex(self, key)
+    end
+
+    if key == "Hit" then
+        local origin = state.mouseOrigIndex(self, "Origin")
+        local originPos = origin and origin.Position or getCamera().CFrame.Position
+        return CFrame.new(originPos, root.Position)
+    elseif key == "Target" then
+        return player.Character
+    elseif key == "UnitRay" then
+        local origin = state.mouseOrigIndex(self, "Origin")
+        local originPos = origin and origin.Position or getCamera().CFrame.Position
+        local dir = root.Position - originPos
+        if dir.Magnitude < 1e-3 then
+            return state.mouseOrigIndex(self, key)
+        end
+        return Ray.new(originPos, dir.Unit)
+    elseif key == "X" or key == "Y" then
+        local cam = getCamera()
+        if cam then
+            local screenPos, onScreen = cam:WorldToViewportPoint(root.Position)
+            if onScreen then
+                return key == "X" and math.floor(screenPos.X) or math.floor(screenPos.Y)
             end
         end
     end
-    return state.origIndex(self, key)
+
+    return state.mouseOrigIndex(self, key)
+end
+
+local function onCamIndex(self, key)
+    if self ~= state.camRef or not state.active or checkcaller() then
+        return state.camOrigIndex(self, key)
+    end
+
+    if key == "CFrame" then
+        local real = state.camOrigIndex(self, key)
+        local _, root = getTarget()
+        if root then
+            local pos = real.Position
+            if (root.Position - pos).Magnitude >= 1e-3 then
+                return CFrame.new(pos, root.Position)
+            end
+        end
+        return real
+    end
+
+    return state.camOrigIndex(self, key)
 end
 
 local function disconnect()
-    if state.active and state.origIndex then
-        hookmetamethod(mouse, "__index", state.origIndex)
-        state.active = false
-        state.origIndex = nil
-        state.hookFn = nil
+    if state.heartbeat then
+        state.heartbeat:Disconnect()
+        state.heartbeat = nil
     end
+    if state.mouseOrigIndex and state.mouseHookFn then
+        hookmetamethod(mouse, "__index", state.mouseOrigIndex)
+        state.mouseOrigIndex = nil
+        state.mouseHookFn = nil
+    end
+    if state.camRef and state.camOrigIndex and state.camHookFn then
+        hookmetamethod(state.camRef, "__index", state.camOrigIndex)
+        state.camOrigIndex = nil
+        state.camHookFn = nil
+        state.camRef = nil
+    end
+    state.active = false
+    state.cache.valid = false
+    state.cache.player = nil
+    state.cache.root = nil
 end
 
 local function connect()
-    state.origIndex = hookmetamethod(mouse, "__index", onMouseIndex)
-    state.hookFn = onMouseIndex
+    state.mouseOrigIndex = hookmetamethod(mouse, "__index", onMouseIndex)
+    state.mouseHookFn = onMouseIndex
+
+    local cam = getCamera()
+    if cam then
+        state.camRef = cam
+        state.camOrigIndex = hookmetamethod(cam, "__index", onCamIndex)
+        state.camHookFn = onCamIndex
+    end
+
+    refreshCache()
+
+    local accum = 0
+    local step = 1 / UPDATE_HZ
+    state.heartbeat = RunService.Heartbeat:Connect(function(dt)
+        accum = accum + dt
+        if accum >= step then
+            accum = 0
+            refreshCache()
+        end
+    end)
+
     state.active = true
 end
 
 local function setMouseRedirect(enabled)
     enabled = not not enabled
-
     if enabled then
         if state.active then
             disconnect()
@@ -90,8 +193,7 @@ local function setMouseRedirect(enabled)
     else
         disconnect()
     end
+    return state.active
 end
-
-getgenv().setMouseRedirect = setMouseRedirect
 
 return setMouseRedirect
