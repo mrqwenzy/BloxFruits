@@ -37,18 +37,26 @@ local function closest()
     return bestPlayer, bestRoot
 end
 
-local function onIndex(self, key)
+local function onMouseIndex(self, key)
     if self == mouse and state.active and not checkcaller() then
-        if key == "Hit" or key == "Target" or key == "UnitRay" then
-            local player, root = closest()
-            if root then
-                if key == "Hit" then
-                    return CFrame.new(mouse.Origin.Position, root.Position)
-                elseif key == "Target" then
-                    return player.Character
-                elseif key == "UnitRay" then
-                    local origin = mouse.Origin.Position
-                    return Ray.new(origin, (root.Position - origin).Unit)
+        local player, root = closest()
+        if root then
+            if key == "Hit" then
+                return CFrame.new(mouse.Origin.Position, root.Position)
+            elseif key == "Target" then
+                return player.Character
+            elseif key == "UnitRay" then
+                local origin = mouse.Origin.Position
+                return Ray.new(origin, (root.Position - origin).Unit)
+            elseif key == "X" or key == "Y" then
+                local cam = workspace.CurrentCamera
+                local screenPos, onScreen = cam:WorldToViewportPoint(root.Position)
+                if onScreen then
+                    if key == "X" then
+                        return math.floor(screenPos.X)
+                    else
+                        return math.floor(screenPos.Y)
+                    end
                 end
             end
         end
@@ -58,7 +66,7 @@ end
 
 local function disconnect()
     if state.active and state.origIndex then
-        hookmetamethod(game, "__index", state.origIndex)
+        hookmetamethod(mouse, "__index", state.origIndex)
         state.active = false
         state.origIndex = nil
         state.hookFn = nil
@@ -66,8 +74,8 @@ local function disconnect()
 end
 
 local function connect()
-    state.origIndex = hookmetamethod(game, "__index", onIndex)
-    state.hookFn = onIndex
+    state.origIndex = hookmetamethod(mouse, "__index", onMouseIndex)
+    state.hookFn = onMouseIndex
     state.active = true
 end
 

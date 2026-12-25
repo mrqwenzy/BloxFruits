@@ -92,7 +92,7 @@ local Tabs = {
 
 local AutoFarmGroupBox = Tabs.Main:AddLeftGroupbox("Autofarm")
 
-local CombatTab = Tabs.Main:AddLeftGroupbox("Bounty hunt")
+local CombatTab = Tabs.Combat:AddLeftGroupbox("Bounty hunt")
 
 local XMasLeft = Tabs.XMas:AddLeftGroupbox("Autofarm")
 local AutoFarmSettingGroupBox = Tabs.Main:AddRightGroupbox("Setting")
@@ -212,6 +212,9 @@ CombatTab:AddToggle("Aimbot", {
     Default = false,
     Text = "Aimbot",
     Callback = function(value)
+        print("AIMBOT PIDOR " .. tostring(value))
+
+        getgenv().setMouseRedirect(value)
         Modules.Aimbot(value)
     end,
 })
