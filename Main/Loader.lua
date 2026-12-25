@@ -214,7 +214,6 @@ CombatTab:AddToggle("Aimbot", {
     Callback = function(value)
         print("AIMBOT PIDOR " .. tostring(value))
 
-        getgenv().setMouseRedirect(value)
         Modules.Aimbot(value)
     end,
 })

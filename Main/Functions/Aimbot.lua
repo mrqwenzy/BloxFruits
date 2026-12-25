@@ -7,19 +7,30 @@ local mouse = LP:GetMouse()
 local MAX_DIST = 1000
 local UPDATE_HZ = 60
 
-getgenv().MouseRedirect = getgenv().MouseRedirect
-    or {
-        active = false,
-        mouseOrigIndex = nil,
-        camOrigIndex = nil,
-        camRef = nil,
-        mouseHookFn = nil,
-        camHookFn = nil,
-        heartbeat = nil,
-        cache = { player = nil, root = nil, valid = false },
-    }
+local prev = getgenv().MouseRedirect
+if prev and prev.active and prev.mouseOrigIndex then
+    pcall(function()
+        hookmetamethod(mouse, "__index", prev.mouseOrigIndex)
+    end)
+    if prev.camRef and prev.camOrigIndex then
+        pcall(function()
+            hookmetamethod(prev.camRef, "__index", prev.camOrigIndex)
+        end)
+    end
+end
 
-local state = getgenv().MouseRedirect
+local state = {
+    active = false,
+    mouseOrigIndex = nil,
+    camOrigIndex = nil,
+    camRef = nil,
+    mouseHookFn = nil,
+    camHookFn = nil,
+    heartbeat = nil,
+    cache = { player = nil, root = nil, valid = false },
+}
+
+getgenv().MouseRedirect = state
 
 local function getCamera()
     return workspace.CurrentCamera
